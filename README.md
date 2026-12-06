@@ -1,6 +1,34 @@
 # MCP-Sentry
 
-A local security gateway for MCP tool traffic. See what your AI calls, apply policies before forwarding requests, and keep a metadata-only audit trail.
+![MCP-Sentry: Your AI has tools. Give those tools boundaries. AI assistant traffic passes through a local policy gateway to connected tools.](docs/assets/mcp-sentry-cover.png)
+
+**Your AI assistant needs access to customer data. Does it also need permission to send that data anywhere?**
+
+MCP-Sentry is a local security gateway between your MCP client and its tool servers. Inspect tool calls, apply policies before forwarding requests, and review a metadata-only audit trail.
+
+- **Control actions:** allow or deny tools, restrict recipients, and require approval for selected calls.
+- **Inspect outgoing data:** detect known sensitive-data patterns, redact eligible content, and track configured sensitive sources.
+- **See what happened:** review allowed and blocked calls through the CLI or local dashboard, without logging argument or response contents.
+
+For example, a policy can allow a customer-record read while blocking a later attempt to send tracked sensitive content to an untrusted destination. Only traffic routed through the gateway is covered; detection has limits.
+
+## See it work
+
+Clone the repository and run the synthetic demo with Python 3.11+:
+
+```sh
+git clone https://github.com/IAbuElRuzz/MCP-Sentry.git
+cd MCP-Sentry
+python3 -m mcpsentry demo
+```
+
+![Actual MCP-Sentry demo results: two allowed calls and four blocked calls, including a copied customer reference and an unapproved recipient. All six checks passed.](docs/assets/mcp-sentry-demo.png)
+
+*Rendered from actual CLI output using synthetic data, not a dashboard screenshot. No email is sent. The demo runs local fixture servers and needs no external service or API key.*
+
+[Connect your MCP client](#connect-your-mcp-client) · [Dashboard and setup wizard](docs/DASHBOARD_SETUP.md) · [Protection boundaries](#privacy-and-limits)
+
+## Capabilities and setup
 
 **v0.7.0 · Experimental · Python 3.11+ · macOS / Linux · Standard-library core, optional PDF/SDK extras.** Inspect outbound MCP arguments, redact eligible sensitive content, and detect fragments spread across calls. Local stdio and remote Streamable HTTP upstreams share one client-facing stdio gateway.
 
