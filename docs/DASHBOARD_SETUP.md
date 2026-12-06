@@ -2,6 +2,19 @@
 
 MCP-Sentry 0.7 includes a local read-only audit dashboard and a terminal setup wizard. Both use the standard-library core; no frontend build or hosted service is required.
 
+## Understand a decision before changing a policy
+
+Use the dashboard to answer: **what reached a tool, what was blocked, and what was withheld from the model?** It reads audit metadata; it is not a view of captured customer records or secrets.
+
+| Tile | Meaning | Important distinction |
+| --- | --- | --- |
+| Calls forwarded | Attempts dispatched to upstream tools | A forwarded call can still fail or have its response withheld. |
+| Calls blocked | Attempts stopped before dispatch | These did not reach the upstream tool through this gateway. |
+| Calls redacted | Calls whose configured argument fields were rewritten | Redaction does not mean every possible sensitive value was detected. |
+| Responses withheld | Tool results stopped after execution | The model did not receive that result through the gateway; tool side effects may already have happened. |
+
+Do not add these tiles together as independent populations: a redacted call can also be forwarded, and a forwarded call can produce a withheld response.
+
 ## Security dashboard
 
 ```sh
@@ -20,6 +33,34 @@ python3 -m mcpsentry dashboard --state-dir .mcpsentry/demo
 The dashboard shows forwarded/blocked/redacted calls, withheld responses, findings, catalog changes and cross-call detections. Filter by session or decision, search the latest 200 matching events, refresh manually or every five seconds, and export the selected metadata snapshot as JSON. Totals and finding counts cover all decisions for the selected session; the decision filter applies to the timeline. Up to 100 recent sessions are listed. Search is within the displayed 200 events, not the complete database.
 
 The audit SQLite connection is read-only; the dashboard cannot execute tools, grant approvals, modify policies or configure clients. It never fetches argument/response payloads because the audit trail does not store them. Tool aliases, session identifiers and activity timing are still private metadata. Browser exports contain this metadata. No remote assets or telemetry are loaded. The local HTTP server is intended for a single user; do not proxy it onto a public network. A missing audit database shows an empty state without creating one.
+
+## Investigate a synthetic incident
+
+1. Run the normal demo and feature demo against the same temporary state directory:
+
+   ```sh
+   python3 -m mcpsentry demo --state-dir .mcpsentry/screenshots
+   python3 -m mcpsentry demo --features --state-dir .mcpsentry/screenshots
+   python3 -m mcpsentry dashboard --state-dir .mcpsentry/screenshots
+   ```
+
+2. Open the private printed URL. Select a session to isolate one run, or keep **All sessions** to see both.
+3. Set **Decision → Blocked** to focus the timeline. Totals and findings continue to cover all decisions in the selected session.
+4. Search `response_sensitive_data` for withheld tool results, `call_redacted` for outgoing rewrites, or `cross_call_sensitive_transfer` for fragment detection.
+5. Use the fixed reason code to locate the relevant control in [Advanced protection](ADVANCED_PROTECTION.md). Reproduce with synthetic fixtures before changing policy.
+
+For documentation screenshots, use this synthetic directory, hide browser chrome and the private URL, and avoid exporting or publishing real activity metadata. Repeated demo runs accumulate events, so your totals may differ. The dashboard cannot approve an action or reveal the withheld payload.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| Empty state | The dashboard and gateway must use the same state directory. A missing database is not created by viewing it. |
+| Token required | Reopen the private URL printed by the running server in the intended tab. |
+| Bind failure | Choose a free port, or use `--port 0`; allow local loopback access. |
+| Timeline seems incomplete | Only the latest 200 matching events are loaded. Search filters this displayed subset. |
+| Totals do not change with Decision | Expected: Decision filters the timeline, not session totals. |
+| Redacted/withheld result still appears as forwarded | Expected: forwarding and result handling are separate stages. |
 
 ## Client setup wizard
 

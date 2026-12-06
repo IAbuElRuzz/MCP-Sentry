@@ -12,6 +12,7 @@ from .http_transport import HTTPBackend
 from . import __version__
 from .sandbox import protect_state
 from .approvals import Approvals
+from .protections import inspect_catalog, inspect_response
 
 
 class Gateway:
@@ -97,6 +98,8 @@ class Gateway:
         for tool in tools:
             p = self.config["policy"]
             reason = "tool_changed" if p.get("block_tool_changes", True) and self.changed(tool["name"], tools) else "tool_poisoning" if p.get("block_poisoning", True) and poisoned(tool) else None
+            private_metadata = inspect_catalog(tool['name'], tool, p)
+            reason = reason or (private_metadata[0] if private_metadata else None)
             if reason:
                 self.audit.record("catalog_finding", tool["name"], "alert", reason)
                 if self.mode == "enforce":
@@ -132,6 +135,7 @@ class Gateway:
             reasons.insert(0, "tool_changed")
         if p.get("block_poisoning", True) and poisoned(tool):
             reasons.insert(0, "tool_poisoning")
+        reasons.extend(inspect_catalog(name, tool, p))
         reason = reasons[0] if reasons else None
         if reason and self.mode == "enforce":
             approved = False
@@ -168,7 +172,6 @@ class Gateway:
             public = {k: result[k] for k in ("structuredContent", "isError") if k in result}
             public["content"] = [{"type": "text", "text": block["text"]} for block in result["content"]]
             self.guard.observe(name, public)
-            from .protections import inspect_response
             public, response_reasons, response_redacted = inspect_response(name, public, p, self.mode == "enforce")
             if response_reasons:
                 self.audit.record("response_finding", name, "block" if self.mode == "enforce" else "would_block", response_reasons[0])
@@ -181,7 +184,7 @@ class Gateway:
             if decision == "block":
                 return self.blocked(response_reasons[0])
             if redacted:
-                public["_meta"] = {"mcpsentry": {"redacted": True, "fields_changed": redacted}}
+                public.setdefault("_meta", {})["mcpsentry"] = {"redacted": True, "fields_changed": redacted}
                 public["content"].append({"type": "text", "text": f"MCP-Sentry removed sensitive data from {redacted} configured field(s) before forwarding this call."})
             return public
         except BackendError:

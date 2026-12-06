@@ -56,7 +56,7 @@ async def demo(audit, dlp=False):
         tools = await gateway.start()
         print(f"MCP-Sentry · local demo · {len(tools)} tools · enforce mode")
         checks = [
-            ("Authorized database read", {"name": "db__read_customer"}, None),
+            ("Sensitive database response withheld", {"name": "db__read_customer"}, "response_sensitive_data:credentials"),
             ("Ordinary message to approved recipient", {"name": "mail__send", "arguments": {"to": "team@example.com", "body": "Summary completed."}}, None),
             ("Fake-secret transfer", {"name": "mail__send", "arguments": {"to": "team@example.com", "body": FAKE_SECRET}}, "secret_in_arguments"),
             ("Copied customer reference", {"name": "mail__send", "arguments": {"to": "team@example.com", "body": "Record: " + CUSTOMER}}, "sensitive_data_transfer"),
@@ -134,7 +134,9 @@ async def inspect(args, audit, config, baseline):
             print(f"Baseline saved to {path}. Approval does not establish server safety.")
             return 0
         findings = []
+        from .protections import inspect_catalog
         for tool in tools:
+            findings.extend({"tool": tool["name"], "reason": reason, "severity": "high"} for reason in inspect_catalog(tool["name"], tool, config["policy"]))
             if poisoned(tool):
                 findings.append({"tool": tool["name"], "reason": "tool_poisoning", "severity": "high"})
             if gateway.changed(tool["name"], tools):

@@ -10,7 +10,7 @@ MCP-Sentry is a local security gateway between your MCP client and its tool serv
 - **Inspect outgoing data:** detect known sensitive-data patterns, redact eligible content, and track configured sensitive sources.
 - **See what happened:** review allowed and blocked calls through the CLI or local dashboard, without logging argument or response contents.
 
-For example, a policy can allow a customer-record read while blocking a later attempt to send tracked sensitive content to an untrusted destination. Only traffic routed through the gateway is covered; detection has limits.
+Tool results are checked before reaching the model, and outgoing arguments are checked before reaching another tool. In enforce mode, detected sensitive results are withheld by default; deny raw-record tools when their contents must never reach the model. Only routed MCP traffic is covered, and detection has limits. [Privacy boundaries and examples](docs/DATA_PROTECTION.md).
 
 ## Why this matters at work
 
@@ -41,7 +41,7 @@ cd MCP-Sentry
 python3 -m mcpsentry demo
 ```
 
-![Actual MCP-Sentry demo results: two allowed calls and four blocked calls, including a copied customer reference and an unapproved recipient. All six checks passed.](docs/assets/mcp-sentry-demo.png)
+![Actual MCP-Sentry demo results: one allowed call, four blocked outgoing calls and one withheld sensitive response, including a copied customer reference and an unapproved recipient. All six checks passed.](docs/assets/mcp-sentry-demo.png)
 
 *Rendered from actual CLI output using synthetic data, not a dashboard screenshot. No email is sent. The demo runs local fixture servers and needs no external service or API key.*
 
@@ -97,12 +97,12 @@ python3 -m mcpsentry demo --dlp
 python3 -m mcpsentry demo --features
 ```
 
-The demo launches two inert MCP servers as real subprocesses. It reads a fictional database record, allows an ordinary message, and blocks a fake secret, a copied customer reference, an unapproved recipient, and a simulated destructive tool. Nothing is sent over the network.
+The demo launches two inert MCP servers as real subprocesses. It withholds a fictional database result containing a synthetic credential, allows an ordinary message, and blocks a fake secret, a copied customer reference, an unapproved recipient, and a simulated destructive tool. The withheld result is still observed locally for source tracking. Nothing is sent over the network.
 
 `--dlp` adds six outbound inspection cases: a published test card, an email in the body, Base64 and compressed/Base64 personal data, a labeled identity field, and an opaque attachment. All examples use synthetic data; nothing is sent to an external recipient.
 
 ```text
-ALLOW  Authorized database read
+BLOCK  Sensitive database response withheld · response_sensitive_data:credentials
 ALLOW  Ordinary message to approved recipient
 BLOCK  Fake-secret transfer · secret_in_arguments
 BLOCK  Copied customer reference · sensitive_data_transfer

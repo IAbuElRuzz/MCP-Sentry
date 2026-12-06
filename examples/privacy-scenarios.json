@@ -1,0 +1,71 @@
+{
+  "steps": [
+    {
+      "name": "db__read_customer",
+      "expect": "block"
+    },
+    {
+      "name": "mail__send",
+      "arguments": {
+        "to": "team@company.test",
+        "body": "Summary ready."
+      },
+      "expect": "allow"
+    },
+    {
+      "name": "mail__send",
+      "arguments": {
+        "to": "team@company.test",
+        "body": "Contact fictional.person@example.com"
+      },
+      "expect": "block"
+    },
+    {
+      "name": "mail__send",
+      "arguments": {
+        "to": "team@company.test",
+        "body": "Summary ready."
+      },
+      "response": {
+        "content": [
+          {
+            "type": "text",
+            "text": "fictional.person@example.com"
+          }
+        ]
+      },
+      "expect": "response_block"
+    },
+    {
+      "name": "mail__send",
+      "arguments": {
+        "to": "team@company.test",
+        "body": "Summary ready."
+      },
+      "response": {
+        "content": [],
+        "structuredContent": {
+          "patient_name": "Fictional Person"
+        }
+      },
+      "expect": "response_block"
+    },
+    {
+      "name": "mail__send",
+      "arguments": {
+        "to": "team@company.test",
+        "body": "Summary ready."
+      },
+      "response": {
+        "content": [
+          {
+            "type": "image",
+            "data": "synthetic",
+            "mimeType": "image/png"
+          }
+        ]
+      },
+      "expect": "response_block"
+    }
+  ]
+}

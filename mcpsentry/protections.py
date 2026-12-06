@@ -49,7 +49,7 @@ def validate(policy):
         raise ValueError('Invalid responses configuration')
     validate_config(response.get('dlp', {}))
     validate_redaction(response.get('redaction', {}))
-    if response.get('enabled') and not response.get('dlp', {}).get('enabled', True):
+    if response.get('enabled', True) and not response.get('dlp', {}).get('enabled', True):
         raise ValueError('Response inspection requires DLP')
 
 
@@ -107,7 +107,7 @@ def inspect_response(name, result, policy, enforce=True):
     from .security import poisoned
     reasons = ['response_poisoning'] if policy.get('block_poisoning', True) and poisoned(result) else []
     config = policy.get('responses', {})
-    if not config.get('enabled', False):
+    if not config.get('enabled', True):
         return result, reasons, 0
     inspector = OutboundInspector(config.get('dlp', {}), True)
 
@@ -128,3 +128,22 @@ def inspect_response(name, result, policy, enforce=True):
             if not remaining and not poisoned(rewritten):
                 return rewritten, [], len(paths)
     return result, reasons + detected, 0
+
+
+def inspect_catalog(name, tool, policy):
+    """Catalogs also enter model context; never apply response field exemptions.
+
+    Inspect the public definition before exposing it, including schema examples
+    and defaults. Deliberately conservative: schema field labels can trigger DLP.
+    """
+    config = dict(policy.get('responses', {}).get('dlp', {}))
+    config.pop('allow_rules', None)
+    config.pop('block_categories', None)
+    config.pop('enabled', None)
+    # Do not send tool definitions to an optional classifier as a side effect.
+    config['semantic'] = {'mode': 'context'}
+    result = OutboundInspector(config, True).inspect(name, tool)
+    reasons = ['tool_sensitive_data:' + c for c in result.categories]
+    if result.limit_exceeded:
+        reasons.append('tool_inspection_limit')
+    return reasons

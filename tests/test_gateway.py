@@ -156,7 +156,9 @@ class ProcessTests(unittest.TestCase):
             responses = [json.loads(line) for line in result.stdout.splitlines()]
             self.assertEqual([r["id"] for r in responses], [1, 2, 3, 4, 5])
             self.assertEqual(len(responses[1]["result"]["tools"]), 3)
-            self.assertIn(CUSTOMER, responses[2]["result"]["content"][0]["text"])
+            self.assertNotIn(CUSTOMER, json.dumps(responses[2]))
+            self.assertNotIn(FAKE_SECRET, json.dumps(responses[2]))
+            self.assertIn("response_sensitive_data:credentials", responses[2]["result"]["content"][0]["text"])
             self.assertIn("sensitive_data_transfer", responses[3]["result"]["content"][0]["text"])
             self.assertEqual(responses[4]["error"]["code"], -32601)
             self.assertNotIn(FAKE_SECRET, result.stderr)

@@ -1,6 +1,66 @@
-# Redaction and cross-call leak detection
+# Protect sensitive data before it reaches the model or another tool
 
-These are gateway features. They require no container installation and work with the stdio and HTTP upstream connections already supported by MCP-Sentry.
+**A useful answer should not require exposing the underlying personal record.** Start by giving the agent only tools that return the minimum data needed. Then inspect both incoming results and outgoing arguments at the gateway.
+
+MCP-Sentry has two distinct data boundaries:
+
+```mermaid
+flowchart LR
+    S[Source MCP server] --> R[Response inspection]
+    R -->|Allowed or explicitly sanitized| A[AI client / model]
+    A --> O[Outbound argument inspection]
+    O -->|Allowed or explicitly sanitized| T[Destination MCP server]
+    R -->|Finding remains| B[Withhold result]
+    O -->|Finding remains| C[Block action]
+```
+
+These features work with the supported stdio and HTTP upstreams and require no container installation. The local gateway must see the raw data to inspect it; the goal is to prevent detected sensitive content from crossing the guarded boundary. An optional local classifier also receives inspected text if explicitly configured.
+
+## Keep raw records away from the model
+
+Response DLP is now **on by default** in enforce mode. Text blocks and structured results are inspected before delivery to the client, including tool-error results. Recognized sensitive data is withheld unless explicit response-redaction rules produce a result that passes reinspection. Upstream extensions and metadata are not passed through. Tool definitions are also checked because descriptions and schema examples enter model context.
+
+For sources that must never be exposed, deny their raw-record tools with `policy.deny`; do not rely on recognizing every name, address or medical narrative. Provide separate reviewed tools that return only approved aggregates or sanitized summaries. `sensitive_sources` tracks later transfers; it does **not** by itself prevent an initial result from reaching the model.
+
+| Data path | Protection | Boundary to remember |
+| --- | --- | --- |
+| Tool result → model | Default response DLP; explicit redaction | Detection is heuristic and can miss unrecognized personal information. |
+| Tool definition → model | Catalog DLP plus change detection | Avoid real customer examples in descriptions and schemas. |
+| Model → tool | Outbound DLP and destination restrictions | Direct client tools and bypass connections are outside coverage. |
+| Several outgoing calls → destination | Bounded cross-call correlation | Earlier fragments may already have disclosed information. |
+| Gateway → audit log | Decision metadata only | Tool aliases and timing can still reveal context. |
+
+**Do not use monitor mode as a privacy barrier.** It forwards policy violations. Disabling response DLP, removing block categories or adding allow rules also reduces protection. An approved recipient is not permission to expose the rest of a payload.
+
+## Test a privacy-oriented policy
+
+```sh
+python3 -m mcpsentry policy-test --config examples/privacy-policy.json --input examples/privacy-scenarios.json
+```
+
+This synthetic exercise denies raw database reads, allows a benign internal action, blocks outgoing personal data, and withholds sensitive or unsupported results. It starts no MCP server and uses no production records. The example uses fixture server commands: adapt the reviewed server definitions and tool aliases before real use.
+
+For a server that returns a text summary containing an email, explicit **response** redaction can retain surrounding safe text:
+
+```json
+{
+  "responses": {
+    "enabled": true,
+    "redaction": {
+      "enabled": true,
+      "rules": [{
+        "tool": "summary__read",
+        "paths": ["/content/0/text"],
+        "categories": ["email"]
+      }]
+    }
+  }
+}
+```
+
+Place this inside `policy`. A synthetic `Contact fictional.person@example.com` becomes `Contact [REDACTED]`. If another field still contains a finding, the entire result is withheld. This does not automatically cover other text blocks: select fields deliberately and keep whole-response reinspection enabled.
+
+## See outbound redaction and fragment detection
 
 Try the inert demo:
 
@@ -88,3 +148,15 @@ A match produces `cross_call_sensitive_transfer`. In enforce mode the completing
 The implementation caps each request's reconstruction at 4,096 nodes/32 structural levels, 128 field/encoding channels plus aggregates, 65,536 intermediate characters and 131,072 retained channel characters. History is limited to 32 destination buckets and two million retained characters overall, with bounded prefix-comparison work. In enforce mode, exceeding a cap blocks rather than silently dropping history. Monitor mode can forward beyond coverage; the tracking gap is reported until its window expires. These limits can block large benign payloads; `cross_call.enabled: false` disables reconstruction while leaving single-call DLP/source checks active.
 
 Only routed MCP arguments are observed. This does not inspect an MCP server's independent network activity or the AI client's provider traffic, and does not guarantee detection of every sensitive disclosure.
+
+## What a strict workplace deployment still needs
+
+- Route every protected MCP server through the gateway and remove direct client entries that bypass it.
+- Keep enforce mode, response DLP and all relevant categories enabled; review any exceptions as disclosures.
+- Deny tools that return raw sensitive records. Prefer source-side minimization and reviewed aggregate outputs over relying only on pattern detection.
+- Keep upstream permissions narrow. The gateway cannot police independent server file/network activity without additional isolation and egress controls.
+- Treat synthetic tests as regression evidence, not proof of zero disclosure. Test your own synthetic formats and adversarial cases before deployment.
+
+Personal information has no universal pattern. Unlabeled names, inferred identity, unfamiliar encodings and fragmented responses can evade detection. Cross-call correlation currently covers outgoing arguments, not an accumulating model conversation. The gateway cannot see prior chat history, pasted text, client-native tools, or the AI provider's storage/training behavior. It cannot remove data already sent to a model. A no-match result is not a guarantee of anonymity.
+
+The [implementation review and regression tests](MODEL_BOUNDARY_REVIEW.md) cover default response blocking, structured and encoded results, error results, metadata stripping, inspection limits and sensitive catalog definitions. See [advanced protection](ADVANCED_PROTECTION.md) for troubleshooting and [runtime verification](CONTROLS.md) for wider integration limits.
