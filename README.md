@@ -7,10 +7,20 @@
 MCP-Sentry is a local security gateway between your MCP client and its tool servers. Inspect tool calls, apply policies before forwarding requests, and review a metadata-only audit trail.
 
 - **Control actions:** allow or deny tools, restrict recipients, and require approval for selected calls.
+- **Check what reaches the model:** inspect tool results by default and check public tool definitions before exposure in enforce mode.
 - **Inspect outgoing data:** detect known sensitive-data patterns, redact eligible content, and track configured sensitive sources.
 - **See what happened:** review allowed and blocked calls through the CLI or local dashboard, without logging argument or response contents.
 
 Tool results are checked before reaching the model, and outgoing arguments are checked before reaching another tool. In enforce mode, detected sensitive results are withheld by default; deny raw-record tools when their contents must never reach the model. Only routed MCP traffic is covered, and detection has limits. [Privacy boundaries and examples](docs/DATA_PROTECTION.md).
+
+## Latest privacy changes
+
+- **Response DLP is now enabled by default**, including when `policy.responses` is omitted. Text, structured results and tool-error results are checked before delivery to the client. Explicit response redaction remains opt-in; a remaining finding withholds the result.
+- **Catalog DLP checks descriptions, titles and schemas** during discovery and before direct invocation. Approving a baseline does not override sensitive catalog findings. The scan command also reports them.
+- **Existing configurations may behave differently:** previously forwarded results can now be withheld. Review policies and restart the gateway after updating. Monitor mode and explicitly disabled response inspection can still expose original data.
+- **Latest implementation verification:** 162 tests discovered, 156 passed and 6 optional integration checks skipped. See the [model-facing boundary review](docs/MODEL_BOUNDARY_REVIEW.md) for evidence, skipped prerequisites and remaining limits.
+
+For data that must never reach an LLM, deny raw-record tools and expose only reviewed, minimized outputs. `sensitive_sources` tracks subsequent transfers; it does not itself prevent initial model exposure. No detector can guarantee recognition of all personal information.
 
 ## Why this matters at work
 
@@ -24,6 +34,8 @@ These are different populations, not a time series or an estimate of every emplo
 
 | Workplace situation | Configurable MCP-Sentry control |
 | :--- | :--- |
+| A tool returns a recognizable credential or personal-data pattern | Default response inspection; withhold or explicitly redact before client delivery |
+| A tool description or schema includes sensitive content | Catalog DLP before discovery and direct dispatch |
 | An assistant reads a customer record, then tries to send tracked content elsewhere | Sensitive-source tracking and recipient restrictions |
 | A tool call includes a recognizable credential | Outbound inspection and eligible redaction |
 | A workflow needs a human to review an external send | Exact-action, single-use approvals |
@@ -49,7 +61,7 @@ python3 -m mcpsentry demo
 
 ## Capabilities and setup
 
-**v0.7.0 · Experimental · Python 3.11+ · macOS / Linux · Standard-library core, optional PDF/SDK extras.** Inspect outbound MCP arguments, redact eligible sensitive content, and detect fragments spread across calls. Local stdio and remote Streamable HTTP upstreams share one client-facing stdio gateway.
+**Package version 0.7.0 · Experimental · Python 3.11+ · macOS / Linux · Standard-library core, optional PDF/SDK extras.** The current repository includes the privacy changes above. Inspect outgoing arguments, incoming tool results and public tool metadata; redact eligible content and detect some fragments spread across outgoing calls. Local stdio and remote Streamable HTTP upstreams share one client-facing stdio gateway.
 
 See [dashboard and client setup](docs/DASHBOARD_SETUP.md) for a local security console and a preview-first Claude Desktop/Cursor setup wizard.
 
@@ -85,7 +97,7 @@ python3 -m mcpsentry sandbox-plan --config examples/sandbox.json
 python3 -m mcpsentry approvals list --state-dir .mcpsentry
 ```
 
-These features need explicit setup. Docker is not started automatically, approvals are disabled until configured, PDF requires `pip install -e '.[documents]'` (or `.[documents-pdfminer]`), and a real model must already be available locally. Local verification covers approvals, Office extraction, pdfminer-backed PDF inspection and official SDK client/server interoperability. Docker/model/GUI client checks retain the blockers recorded in the [verification matrix](docs/CONTROLS.md#local-verification-status-for-this-implementation).
+These features need explicit setup. Docker is not started automatically, approvals are disabled until configured, PDF requires `pip install -e '.[documents]'` (or `.[documents-pdfminer]`), and a real model must already be available locally. The latest run exercised local HTTP, dashboard, policy, audit and model-boundary checks; Docker, optional PDF and official SDK checks were skipped because their prerequisites were absent. See the [latest review](docs/MODEL_BOUNDARY_REVIEW.md) and the separate [runtime verification matrix](docs/CONTROLS.md#local-verification-status-for-this-implementation) for scope and previously recorded integration checks.
 
 ## Try it
 
@@ -179,7 +191,8 @@ python3 -m mcpsentry events --state-dir /absolute/path/to/private-state --follow
     "recipient_allowlists": {},
     "block_secrets": true,
     "block_tool_changes": true,
-    "block_poisoning": true
+    "block_poisoning": true,
+    "responses": {"enabled": true}
   }
 }
 ```
@@ -249,6 +262,18 @@ python3 -m mcpsentry events --state-dir .mcpsentry/demo --session SESSION_ID --f
 ```
 
 Reports distinguish attempts, dispatches, pre-dispatch blocks, withheld responses, upstream failures, tool errors, and monitor-mode violations. Started and finished events do not double-count call attempts. Average and maximum latency cover calls with recorded finish/failure events, including catalog refresh; incomplete calls remain visible as starts. Per-tool summaries show up to 500 tools; totals cover the full selected session or database. Filter reports with `--session` to avoid combining previous demo runs. Audit findings count events and may include multiple findings for a single call.
+
+### Check tool results before model exposure
+
+Response inspection uses `policy.responses.dlp`, independently of outbound `policy.dlp`. Outbound recipient exceptions do not exempt returned data. By default, detected sensitive text or structured results are withheld in enforce mode. Unsupported non-text results remain blocked. An optional response-redaction rule must clear a full reinspection before a sanitized result is returned.
+
+Response blocking happens after the upstream tool executes and cannot undo its side effects. For a privacy-oriented synthetic policy exercise that also denies raw database reads:
+
+```sh
+python3 -m mcpsentry policy-test --config examples/privacy-policy.json --input examples/privacy-scenarios.json
+```
+
+See [Data protection](docs/DATA_PROTECTION.md) for the two data directions and [Advanced protection](docs/ADVANCED_PROTECTION.md#response-inspection) for response configuration. Catalog DLP separately checks public definitions using all built-in categories without response field exemptions; conservative schema-label matches can require minimizing metadata at the source.
 
 ### Outbound sensitive-data inspection
 
@@ -335,14 +360,14 @@ Exit codes: `0` completed, `2` scan findings, `3` configuration/operational fail
 
 ## Privacy and limits
 
-- No telemetry, hosted analysis, or model API. Configured servers can independently access the network.
+- No telemetry or hosted analysis is required. An explicitly configured local classifier receives inspected text. Configured upstream servers can independently access the network.
 - SQLite events contain timestamps, session IDs, tool aliases, decisions, reason codes, and duration. Arguments, results, raw errors, and matched sensitive values are not logged. Tool names themselves may reveal information.
 - Audit files are created with owner-only permissions. Use a private state directory. The audit is local and editable, not tamper-evident; retention and rotation are not implemented.
 - Local server commands without a configured Docker profile run with your OS user's rights. Minimal environment inheritance is not isolation. Set `require_sandbox` to reject unrestricted local entries; remote HTTP servers cannot be OS-isolated by this gateway.
 - Only traffic routed through this process is visible. Remote internals, server-side file/network access, and the client's built-in tools are outside coverage.
 - Supported: client-facing newline JSON-RPC stdio, stdio and scoped Streamable HTTP upstreams, initialization/ping, paginated upstream tool listing, text/structured tool results, sequential calls. Stdio protocol versions: 2024-11-05, 2025-03-26, 2025-06-18, 2025-11-25. HTTP uses the three 2025 versions.
 - Not implemented: an incoming HTTP listener, OAuth, resources, prompts, sampling, elicitation, task APIs, client cancellation, native client permission dialogs, multi-client shared tracking, full JSON Schema validation of call arguments, OCR, or a network allowlist proxy for isolated containers. Server-initiated requests are rejected; upstream notifications are not forwarded. Outgoing inline arguments receive bounded DLP inspection; non-text upstream tool results remain blocked.
-- DLP covers routed tool arguments, not the network activity a server performs internally, client built-in tools, or arbitrary referenced file contents. It cannot identify all sensitive data. False positives and false negatives are expected; free-form names, addresses, medical narratives, proprietary text, split payloads, and encrypted content require additional controls. Static authentication headers intentionally configured for remote MCP access are outside tool-argument DLP.
+- DLP checks routed tool arguments, supported tool results and public tool definitions. It does not inspect independent server network activity, client-native tools, pasted text, prior chat history or arbitrary referenced file contents. It cannot identify all sensitive data. False positives and false negatives are expected; free-form names, addresses, medical narratives, proprietary text and encrypted content require additional controls. Cross-call correlation covers outgoing arguments, not accumulated model responses. Static authentication headers intentionally configured for remote MCP access are outside tool-argument DLP.
 - A timeout after dispatch means the operation may already have happened. MCP-Sentry does not retry it. Calls are serialized and the timeout is per upstream request; refreshing several catalogs adds latency.
 
 ## Development
@@ -352,9 +377,9 @@ python3 -m unittest discover -s tests -v
 python3 -m mcpsentry demo
 ```
 
-Tests include real stdio subprocesses, local HTTP fixtures, socket-free HTTP framing/session fixtures, DNS destination controls, policy enforcement, and audit privacy. In environments that deny binding loopback sockets, six live HTTP tests are explicitly skipped; socket-free tests still execute. Live HTTP/TLS interoperability with third-party servers remains unverified in this environment.
+Tests include real stdio subprocesses, local HTTP fixtures, socket-free HTTP framing/session fixtures, DNS destination controls, policy enforcement, audit privacy and model-facing boundaries. The latest implementation run had **156 passing tests and 6 skipped optional integration checks** out of 162. Environments that deny loopback sockets also skip affected HTTP/dashboard tests. Live HTTP/TLS interoperability with third-party servers remains unverified in this environment. [Verification details](docs/MODEL_BOUNDARY_REVIEW.md).
 
-Architecture: `config.py` validates configuration; `transport.py` and `http_transport.py` connect upstreams; `sandbox.py` builds the isolation profile; `approvals.py` binds single-use grants; `documents.py` and its worker extract attachment text; `semantic.py` runs context/local classifiers; `dlp.py` inspects outbound data; `security.py` makes policy decisions; `gateway.py` serves the client; `audit.py` stores metadata; `cli.py` exposes commands.
+Architecture: `config.py` validates configuration; `transport.py` and `http_transport.py` connect upstreams; `sandbox.py` builds the isolation profile; `approvals.py` binds single-use grants; `documents.py` and its worker extract attachment text; `semantic.py` runs context/local classifiers; `dlp.py` supplies bounded data inspection; `protections.py` handles destination, response and catalog checks; `security.py` makes policy decisions; `gateway.py` serves the client; `audit.py` stores metadata; `cli.py` exposes commands.
 
 Next milestones: complete the blocked integration checks, evaluate model quality with adversarial corpora, add controlled network egress and OCR, and replay policies against metadata-safe fixtures. Features above are scoped to this experimental project, not a production security certification.
 
