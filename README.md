@@ -12,6 +12,25 @@ MCP-Sentry is a local security gateway between your MCP client and its tool serv
 
 For example, a policy can allow a customer-record read while blocking a later attempt to send tracked sensitive content to an untrusted destination. Only traffic routed through the gateway is covered; detection has limits.
 
+## Why this matters at work
+
+When an assistant can read records and send messages, workplace policy needs to reach the tool call: which action, which data, which destination, and whose approval?
+
+![Three separate 2025 research findings: 46% of surveyed leaders reported agent-driven workflow automation; 63% of IBM's breached organizations lacked a completed AI governance policy; 97% of its AI-breached subset lacked AI access controls.](docs/assets/mcp-sentry-workplace.png)
+
+Microsoft's 2025 research reported agent-driven workflow automation among **46% of surveyed leaders' organizations**. In IBM's separate study of breached organizations, **63%** lacked a completed AI governance policy; **97% of the AI-breached subset** reported missing AI access controls. [Microsoft source](https://blogs.microsoft.com/blog/2025/04/23/the-2025-annual-work-trend-index-the-frontier-firm-is-born/) · [IBM source](https://newsroom.ibm.com/2025-07-30-ibm-report-13-of-organizations-reported-breaches-of-ai-models-or-applications,-97-of-which-reported-lacking-proper-ai-access-controls)
+
+These are different populations, not a time series or an estimate of every employer's risk. They motivate evaluating controls; they do not establish that MCP-Sentry prevents breaches. [Sources, methodology and interpretation](docs/WORKPLACE_EVIDENCE.md).
+
+| Workplace situation | Configurable MCP-Sentry control |
+| :--- | :--- |
+| An assistant reads a customer record, then tries to send tracked content elsewhere | Sensitive-source tracking and recipient restrictions |
+| A tool call includes a recognizable credential | Outbound inspection and eligible redaction |
+| A workflow needs a human to review an external send | Exact-action, single-use approvals |
+| A team needs to investigate a blocked action | Local decision metadata and reason codes |
+
+These controls apply to routed MCP traffic. Evaluate the experimental gateway with synthetic data before considering a workplace deployment; it complements server permissions and organizational governance.
+
 ## See it work
 
 Clone the repository and run the synthetic demo with Python 3.11+:
