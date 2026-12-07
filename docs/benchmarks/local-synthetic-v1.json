@@ -1,0 +1,53 @@
+{
+  "method": "synthetic-v1",
+  "python": "3.12.11",
+  "system": "Darwin",
+  "machine": "x86_64",
+  "results": {
+    "request_inspection": {
+      "iterations": 100,
+      "median_ms": 0.833,
+      "p95_ms": 1.2084,
+      "operations_per_second": 1113.04
+    },
+    "response_inspection": {
+      "iterations": 100,
+      "median_ms": 1.0776,
+      "p95_ms": 1.3434,
+      "operations_per_second": 890.08
+    },
+    "secret_detection": {
+      "iterations": 100,
+      "median_ms": 0.1386,
+      "p95_ms": 0.171,
+      "operations_per_second": 6988.02
+    },
+    "pii_detection": {
+      "iterations": 100,
+      "median_ms": 0.1308,
+      "p95_ms": 0.1357,
+      "operations_per_second": 7598.78
+    },
+    "policy_and_inspection": {
+      "iterations": 100,
+      "median_ms": 0.8395,
+      "p95_ms": 0.953,
+      "operations_per_second": 1159.16
+    },
+    "large_payload_64k": {
+      "iterations": 20,
+      "median_ms": 101.6843,
+      "p95_ms": 133.0009,
+      "operations_per_second": 9.55
+    },
+    "audit_sqlite_commit": {
+      "iterations": 100,
+      "median_ms": 0.7149,
+      "p95_ms": 0.9237,
+      "operations_per_second": 1352.05
+    }
+  },
+  "large_payload_python_peak_bytes": 762184,
+  "four_independent_inspectors_ops_per_second": 1190.99,
+  "scope": "Microbenchmarks; concurrent inspectors are not end-to-end MCP sessions; tracemalloc excludes native allocations"
+}

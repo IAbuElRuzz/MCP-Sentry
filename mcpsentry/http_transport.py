@@ -8,7 +8,7 @@ socket; HTTPS still validates the original hostname and certificate.
 import asyncio
 import http.client
 import ipaddress
-import json
+from .jsonio import loads
 import os
 import socket
 import ssl
@@ -61,7 +61,7 @@ def pinned_connection(host, port, addresses, timeout, secure):
 
 
 def decode_message(raw, request_id):
-    message = json.loads(raw)
+    message = loads(raw)
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         raise BackendError("invalid_http_message")
     if "method" in message:

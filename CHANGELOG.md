@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased — Community security foundation
+
+- Removed the tracked-transfer/cross-call/capacity bypass for legacy `sensitive_destinations`; trusted entries now receive the same checks. Added nested structured-content secret withholding and privacy-safe audit regression coverage.
+
+- Versioned policy metadata and offline `validate`; strict bounded JSON rejects duplicate keys, nonfinite numbers and excessive depth.
+- Explicit file/environment tool argument rules with conservative normalization and deny precedence.
+- Local detector protocol, safe finding metadata, cloud/webhook signatures, optional Spanish/Italian checksums and entropy detection.
+- Allowlisted audit schema 2 with HMAC identifiers, correlation IDs, detection category presence and owner-only no-link state files. Historic rows are preserved; report tool identifiers change for new rows.
+- Audit lifecycle coverage for inspection/startup failures, fixed CLI diagnostics and retained category metadata after redaction.
+- Catalog inspection distinguishes schema declarations from sensitive examples/defaults.
+- Adversarial regressions, reproducible evaluator/benchmarks, build/static/advisory CI checks and architecture/privacy/threat-model documentation.
+- Core remains MIT, local and dependency-free. Enterprise control plane, runtime agent and LLM gateway remain planned.
+
+
 ## 0.7.0
 
 - Add a token-protected loopback dashboard with read-only audit access, session/decision filters, timeline search, live refresh and metadata export.

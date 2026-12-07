@@ -102,7 +102,7 @@ def destination_reasons(name, arguments, config):
     return list(dict.fromkeys(reasons)), safe_paths
 
 
-def inspect_response(name, result, policy, enforce=True):
+def inspect_response(name, result, policy, enforce=True, *, audit_findings=None):
     """Never mutate originals; return sanitized result, fixed reasons, field count."""
     from .security import poisoned
     reasons = ['response_poisoning'] if policy.get('block_poisoning', True) and poisoned(result) else []
@@ -121,6 +121,8 @@ def inspect_response(name, result, policy, enforce=True):
         return inspection, found
 
     inspection, detected = findings(result)
+    if audit_findings is not None:
+        audit_findings(detected)
     if enforce and detected and not reasons and config.get('redaction', {}).get('enabled', False):
         rewritten, paths = candidate(result, name, config['redaction'], inspection)
         if paths:
@@ -134,7 +136,7 @@ def inspect_catalog(name, tool, policy):
     """Catalogs also enter model context; never apply response field exemptions.
 
     Inspect the public definition before exposing it, including schema examples
-    and defaults. Deliberately conservative: schema field labels can trigger DLP.
+    and defaults. Schema declarations are separated from example values.
     """
     config = dict(policy.get('responses', {}).get('dlp', {}))
     config.pop('allow_rules', None)
@@ -142,8 +144,38 @@ def inspect_catalog(name, tool, policy):
     config.pop('enabled', None)
     # Do not send tool definitions to an optional classifier as a side effect.
     config['semantic'] = {'mode': 'context'}
-    result = OutboundInspector(config, True).inspect(name, tool)
+    try:
+        view = catalog_view(tool)
+    except (ValueError, RecursionError):
+        return ['tool_inspection_limit']
+    result = OutboundInspector(config, True).inspect(name, view)
     reasons = ['tool_sensitive_data:' + c for c in result.categories]
-    if result.limit_exceeded:
+    if result.limit_exceeded or result.semantic_error:
         reasons.append('tool_inspection_limit')
     return reasons
+
+
+def catalog_view(tool):
+    """Separate schema declarations from example data; preserve sensitive defaults."""
+    nodes = 0
+
+    def schema(value, label=None, depth=0):
+        nonlocal nodes
+        nodes += 1
+        if nodes > 20_000 or depth > 32:
+            raise ValueError('Catalog structure limit')
+        if isinstance(value, list):
+            return [schema(v, label, depth + 1) for v in value]
+        if not isinstance(value, dict):
+            return value
+        result = {}
+        for key, child in value.items():
+            if key in {'properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas'} and isinstance(child, dict):
+                result[key] = [{'declared_name': name, 'schema': schema(v, name, depth + 1)} for name, v in child.items()]
+            elif key in {'default', 'examples', 'enum', 'const'}:
+                result[key] = {label: child} if label else child
+            else:
+                result[key] = schema(child, label, depth + 1)
+        return result
+
+    return {key: schema(value) if key in {'inputSchema', 'outputSchema'} else value for key, value in tool.items()}

@@ -1,0 +1,19 @@
+# Contributing
+
+Keep the MIT license and Community Edition independently usable. Read [architecture](ARCHITECTURE.md), [security policy](SECURITY.md) and [threat model](THREAT_MODEL.md) before changing interception, approvals or audit behavior.
+
+Use Python 3.11+ and synthetic fixtures only. Never commit real credentials/customer data, captured prompts, local state, setup backups or promotional drafts. Inspect `git diff` before sharing changes. Preserve existing protocol tests and explicitly document changes to security defaults.
+
+```sh
+python3 -m unittest discover -s tests -v
+python3 -m mcpsentry demo
+python3 -m mcpsentry demo --features
+python3 -m mcpsentry validate --config examples/resource-policy.json
+python3 -m mcpsentry policy-test --config examples/protection-policy.json --input examples/policy-scenarios.json
+PYTHONPATH=. python3 scripts/evaluate_security.py
+PYTHONPATH=. python3 scripts/benchmark.py --iterations 100
+```
+
+In a development virtual environment, install `ruff`, `build`, `pip-audit` and needed optional extras. Run `ruff check --select E9,F63,F7,F82 mcpsentry tests scripts`, `python -m compileall -q mcpsentry tests scripts`, `python -m build`, then audit the installed environment with `pip-audit`. Format newly introduced modules with Ruff; avoid unrelated wholesale formatting changes. CI runs core Python versions and optional integrations separately.
+
+New security code needs benign, adversarial and failure cases. Add end-to-end tests when behavior crosses protocol boundaries. Ensure errors and event metadata cannot serialize raw payloads. Local detector plugins must be bounded and must return value-free metadata; never load untrusted Python plugins from policy files. Mark planned functionality as planned, and record skipped tests and unmet prerequisites in implementation reports.

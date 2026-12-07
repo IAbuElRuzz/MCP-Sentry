@@ -1,0 +1,16 @@
+{
+  "dataset": "synthetic-v1",
+  "cases": 16,
+  "true_positive": 8,
+  "false_positive": 1,
+  "true_negative": 5,
+  "false_negative": 2,
+  "false_positive_rate": 0.16666666666666666,
+  "false_negative_rate": 0.2,
+  "disagreements": [
+    "unlabeled-person",
+    "unknown-business-secret",
+    "public-email"
+  ],
+  "scope": "Small curated detector fixture, not a population accuracy estimate or gateway bypass test"
+}

@@ -96,11 +96,13 @@ class Guard:
         self.inspector = OutboundInspector(dlp, policy.get("block_secrets", True)) if dlp.get("enabled", True) else None
         self.window = LeakWindow(policy.get("cross_call", {}), clock) if policy.get("cross_call", {}).get("enabled", True) else None
         self.last_inspection = None
+        self.last_categories = ()
         self.recipient_fields = ()
 
     def prepare_call(self, name, args):
         original, changed = args, set()
         reasons = self.inspect_reasons(name, args)
+        self.last_categories = self.last_inspection.categories if self.last_inspection else ()
         original_reasons, original_inspection, original_recipients = list(reasons), self.last_inspection, self.recipient_fields
         config = self.policy.get("redaction", {})
         if not config.get("enabled", False) or not reasons:
@@ -134,6 +136,8 @@ class Guard:
             return ["tool_denied"]
         if p.get("default", "deny") == "deny" and not matches(name, p.get("allow", [])):
             return ["tool_not_allowed"]
+        from .resources import reasons as resource_reasons
+        reasons.extend(resource_reasons(name, args, p.get("resources", {})))
         for pattern, fields in p.get("argument_constraints", {}).items():
             if fnmatch.fnmatchcase(name, pattern):
                 if any(not satisfies(at_pointer(args, pointer), rule) for pointer, rule in fields.items()):
@@ -166,12 +170,12 @@ class Guard:
         recipient_fields.extend(destination_paths)
         outgoing = list(texts(args, include_keys=True))
         self.recipient_fields = tuple(recipient_fields)
-        trusted = matches(name, p.get("sensitive_destinations", []))
-        if not trusted:
-            if self.saturated:
-                reasons.append("sensitive_tracking_capacity")
+        # Legacy sensitive_destinations never exempts a destination from DLP,
+        # tracked transfers, capacity limits or cross-call inspection.
+        if self.saturated:
+            reasons.append("sensitive_tracking_capacity")
         if self.inspector is not None:
-            inspection = self.inspector.inspect(name, args, () if trusted else self.values, recipient_fields)
+            inspection = self.inspector.inspect(name, args, self.values, recipient_fields)
             self.last_inspection = inspection
             if inspection.limit_exceeded:
                 reasons.append("dlp_inspection_limit")
@@ -185,10 +189,10 @@ class Guard:
         else:
             if p.get("block_secrets", True) and any(SECRET.search(x) for x in outgoing):
                 reasons.append("secret_in_arguments")
-            if not trusted and any(value in canonical(text) for text in outgoing for value in self.values):
+            if any(value in canonical(text) for text in outgoing for value in self.values):
                 reasons.append("sensitive_data_transfer")
         if self.window is not None:
-            reason = self.window.inspect(name, args, () if trusted else self.values, self.inspector, recipient_fields)
+            reason = self.window.inspect(name, args, self.values, self.inspector, recipient_fields)
             if reason:
                 reasons.append(reason)
                 if self.last_inspection is not None and self.window.matched:

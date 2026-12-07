@@ -104,7 +104,7 @@ To preserve safe surrounding text, place this under `policy`:
 
 All returned text blocks and structuredContent undergo response DLP before reaching the agent. Response DLP accepts the same `dlp` configuration as outbound inspection, including category controls and scoped allow rules; it does not inherit outbound exemptions. Explicit redaction rules can target text and structuredContent string fields. A rewritten response is re-inspected in full; any remaining violation withholds the entire original response. Redactions add a visible notice and metadata. Injection-pattern findings are withheld rather than rewritten, and existing `block_poisoning` remains enabled by default even when response DLP is off.
 
-Images, resource blocks and other unsupported content remain withheld by the tools-only gateway. Injection detection is heuristic, with false positives and false negatives. Withholding a response cannot undo upstream side effects. Sensitive-source tracking conservatively observes the original result before response filtering, in process memory only. Audit events contain fixed reason codes and tool aliases, never response bodies.
+Images, resource blocks and other unsupported content remain withheld by the tools-only gateway. Injection detection is heuristic, with false positives and false negatives. Withholding a response cannot undo upstream side effects. Sensitive-source tracking conservatively observes the original result before response filtering, in process memory only. Audit events contain fixed reason codes and HMAC-pseudonymous tool identifiers, never response bodies. Older database rows are not rewritten.
 
 ## Offline policy tests
 

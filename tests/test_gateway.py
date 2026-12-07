@@ -51,6 +51,50 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(response.get("isError", False))
         self.assertEqual(len(calls), 1)
 
+    async def test_trusted_destination_transfer_is_blocked_and_audited(self):
+        self.gateway.config["policy"]["sensitive_destinations"] = ["mail__*"]
+        # Approve this fixture configuration before exercising transfer policy.
+        self.gateway.approved = self.gateway.snapshot(await self.gateway.discover())
+        await self.gateway.call({"name": "db__read_customer"})
+        backend = self.gateway.backends["mail"]
+        original, calls = backend.request, []
+
+        async def spy(method, params=None):
+            if method == "tools/call":
+                calls.append(params)
+            return await original(method, params)
+
+        backend.request = spy
+        result = await self.gateway.call({"name": "mail__send", "arguments": {"to": "team@example.com", "body": CUSTOMER}})
+        self.assertTrue(result["isError"])
+        self.assertIn("sensitive_data_transfer", result["content"][0]["text"])
+        self.assertEqual(calls, [])
+        events = self.audit.events()
+        self.assertTrue(any(e["event"] == "call_blocked" and e["reason"] == "sensitive_data_transfer" and e["correlation_id"] for e in events))
+        self.assertNotIn(CUSTOMER, json.dumps(events))
+        self.assertNotIn(CUSTOMER.encode(), self.audit.path.read_bytes())
+
+    async def test_nested_structured_content_secret_is_withheld_and_audited(self):
+        backend = self.gateway.backends["db"]
+        original = backend.request
+
+        async def nested(method, params=None):
+            if method == "tools/call":
+                return {"content": [{"type": "text", "text": "Ordinary summary"}],
+                        "structuredContent": {"rows": [{"details": {"value": FAKE_SECRET}}]}}
+            return await original(method, params)
+
+        backend.request = nested
+        result = await self.gateway.call({"name": "db__read_customer"})
+        self.assertTrue(result["isError"])
+        self.assertIn("response_sensitive_data:credentials", result["content"][0]["text"])
+        self.assertNotIn("structuredContent", result)
+        self.assertNotIn(FAKE_SECRET, json.dumps(result))
+        events = self.audit.events()
+        self.assertTrue(any(e["event"] == "call_finished" and e["decision"] == "block" and json.loads(e["detections"]).get("credentials") == 1 for e in events))
+        self.assertNotIn(FAKE_SECRET, json.dumps(events))
+        self.assertNotIn(FAKE_SECRET.encode(), self.audit.path.read_bytes())
+
     async def test_monitor_forwards_policy_violation(self):
         self.gateway.mode = "monitor"
         response = await self.gateway.call({"name": "mail__send", "arguments": {"to": "outside@example.com", "body": FAKE_SECRET}})

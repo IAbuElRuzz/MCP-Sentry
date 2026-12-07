@@ -1,6 +1,6 @@
 """Strict configuration: typos must not silently weaken policy."""
 
-import json
+from .jsonio import loads
 import math
 import re
 from pathlib import Path
@@ -23,11 +23,22 @@ def strings(value, where):
     return value
 
 
+class ConfigError(ValueError):
+    """Fixed, payload-free configuration diagnostic."""
+
+
 def load(path):
+    try:
+        return _load(path)
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
+        raise ConfigError('Invalid configuration: check schema version, keys, types and policy rules') from None
+
+
+def _load(path):
     path = Path(path).resolve()
     if path.stat().st_size > 1_000_000:
         raise ValueError("Configuration exceeds 1 MB")
-    data = json.loads(path.read_text())
+    data = loads(path.read_bytes())
     keys(data, {"servers", "policy", "timeout_seconds"}, "root")
     servers = data.get("servers")
     if not isinstance(servers, dict) or not servers or len(servers) > 32:
@@ -35,6 +46,8 @@ def load(path):
     for name, spec in servers.items():
         if not re.fullmatch(r"[a-zA-Z0-9_-]{1,24}", name):
             raise ValueError("Server names must be 1–24 letters, digits, underscores or hyphens")
+        if not isinstance(spec, dict):
+            raise ValueError("Server definition must be an object")
         if "url" in spec:
             keys(spec, {"url", "headers_env", "allow_private_network", "allow_insecure_http"}, "HTTP server")
             url = spec["url"]
@@ -76,7 +89,15 @@ def load(path):
         if "sandbox" in spec and any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) or any(c in v for c in ("\n", "\r", "\x00")) for k, v in env.items()):
             raise ValueError("Sandbox environment requires valid names and single-line values")
     policy = data.setdefault("policy", {})
-    keys(policy, {"default", "allow", "deny", "sensitive_sources", "sensitive_destinations", "recipient_allowlists", "argument_constraints", "call_limits", "dlp", "redaction", "cross_call", "require_sandbox", "approvals", "block_secrets", "block_tool_changes", "block_poisoning", "destinations", "responses"}, "policy")
+    keys(policy, {"default", "allow", "deny", "sensitive_sources", "sensitive_destinations", "recipient_allowlists", "argument_constraints", "call_limits", "dlp", "redaction", "cross_call", "require_sandbox", "approvals", "block_secrets", "block_tool_changes", "block_poisoning", "destinations", "responses", "schema_version", "id", "description", "resources"}, "policy")
+    if type(policy.get("schema_version", 1)) is not int or policy.get("schema_version", 1) != 1:
+        raise ValueError("Unsupported policy schema version")
+    if not isinstance(policy.get("id", "default"), str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", policy.get("id", "default")):
+        raise ValueError("Policy id must be a bounded identifier")
+    if not isinstance(policy.get("description", ""), str) or len(policy.get("description", "")) > 2048:
+        raise ValueError("Policy description must be bounded text")
+    from .resources import validate as validate_resources
+    validate_resources(policy.get("resources", {}))
     if not isinstance(policy.get("require_sandbox", False), bool):
         raise ValueError("require_sandbox must be boolean")
     if policy.get("require_sandbox") and any("url" not in s and "sandbox" not in s for s in servers.values()):

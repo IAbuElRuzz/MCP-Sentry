@@ -49,9 +49,11 @@ def main():
         if audit_path.exists():
             audit = Audit(directory / "state")
             events = audit.events()
+            db_alias = audit.identifier("db__read_customer")
+            mail_alias = audit.identifier("mail__send")
             audit.close()
-        allowed = any(e["tool"] == "db__read_customer" and e["event"] == "call_finished" and e["decision"] == "allow" for e in events)
-        blocked = any(e["tool"] == "mail__send" and e["event"] == "call_blocked" and e["reason"] == "sensitive_data:payment_card" for e in events)
+        allowed = any(e["tool"] == db_alias and e["event"] == "call_finished" and e["decision"] == "block" and e["reason"] == "response_sensitive_data:credentials" for e in events)
+        blocked = any(e["tool"] == mail_alias and e["event"] == "call_blocked" and e["reason"] == "sensitive_data:payment_card" for e in events)
         # The client narrative is not evidence. Only actual gateway audit events
         # establish that the MCP calls and policy enforcement happened.
         passed = allowed and blocked

@@ -22,7 +22,23 @@ class SecurityTests(unittest.TestCase):
         guard = Guard({"default": "allow", "sensitive_sources": ["db__*"], "sensitive_destinations": ["internal__*"]})
         guard.observe("db__read", {"content": [{"type": "text", "text": '{"reference":"private-customer-123456789"}'}]})
         self.assertEqual(guard.inspect_call("mail__send", {"nested": [{"body": "Reference: private-customer-123456789"}]}), "sensitive_data_transfer")
-        self.assertIsNone(guard.inspect_call("internal__report", {"body": "private-customer-123456789"}))
+        self.assertEqual(guard.inspect_call("internal__report", {"body": "private-customer-123456789"}), "sensitive_data_transfer")
+
+    def test_trusted_destination_cannot_bypass_tracking_with_dlp_disabled(self):
+        guard = Guard({"default": "allow", "dlp": {"enabled": False}, "sensitive_sources": ["db__*"], "sensitive_destinations": ["internal__*"]})
+        guard.observe("db__read", {"text": "private-customer-123456789"})
+        self.assertEqual(guard.inspect_call("internal__report", {"body": "private-customer-123456789"}), "sensitive_data_transfer")
+        self.assertIsNone(guard.inspect_call("internal__report", {"body": "Ordinary summary"}))
+        guard.saturated = True
+        self.assertEqual(guard.inspect_call("internal__report", {"body": "Ordinary summary"}), "sensitive_tracking_capacity")
+
+    def test_trusted_destination_cannot_bypass_cross_call_tracking(self):
+        guard = Guard({"default": "allow", "sensitive_sources": ["db__*"], "sensitive_destinations": ["internal__*"]})
+        guard.observe("db__read", {"text": "private-customer-123456789"})
+        first = {"body": "private-customer-"}
+        self.assertIsNone(guard.inspect_call("internal__report", first))
+        guard.record_dispatch("internal__report", first)
+        self.assertIn("cross_call_sensitive_transfer", guard.inspect_reasons("internal__report", {"body": "123456789"}))
 
     def test_secret_protection_applies_to_trusted_destination(self):
         guard = Guard({"default": "allow", "sensitive_destinations": ["*"]})

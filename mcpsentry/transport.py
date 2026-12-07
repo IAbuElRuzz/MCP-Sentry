@@ -1,7 +1,7 @@
 """Bounded newline JSON-RPC over local stdio. Backends never get client sampling."""
 
 import asyncio
-import json
+from .jsonio import loads
 import os
 import signal
 import uuid
@@ -77,7 +77,7 @@ class Backend:
             raw = await self.process.stdout.readline()
             if not raw or len(raw) > LIMIT:
                 raise BackendError("invalid_backend_message")
-            message = json.loads(raw)
+            message = loads(raw)
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                 raise BackendError("invalid_backend_message")
             if "method" in message:
@@ -85,7 +85,7 @@ class Backend:
                     await self.send({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": "Server-initiated requests are not supported"}})
                 # Notifications are not forwarded into the client's context.
                 continue
-            if message.get("id") != request_id:
+            if type(message.get("id")) is not int or message["id"] != request_id:
                 raise BackendError("mismatched_backend_response")
             if "error" in message or not isinstance(message.get("result"), dict):
                 raise BackendError("backend_error")

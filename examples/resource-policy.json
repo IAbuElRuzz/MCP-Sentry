@@ -1,0 +1,48 @@
+{
+  "servers": {
+    "filesystem": {
+      "command": "python3",
+      "args": [
+        "-m",
+        "mcpsentry.demo_server",
+        "mail"
+      ],
+      "cwd": ".."
+    },
+    "environment": {
+      "command": "python3",
+      "args": [
+        "-m",
+        "mcpsentry.demo_server",
+        "mail"
+      ],
+      "cwd": ".."
+    }
+  },
+  "policy": {
+    "schema_version": 1,
+    "id": "workstation-default",
+    "description": "Offline binding example; replace fixture servers with reviewed real tool implementations",
+    "default": "deny",
+    "allow": [
+      "filesystem__read",
+      "environment__get"
+    ],
+    "resources": {
+      "rules": [
+        {
+          "id": "protect-files",
+          "tool": "filesystem__read",
+          "path": "/path",
+          "kind": "file"
+        },
+        {
+          "id": "protect-environment",
+          "tool": "environment__get",
+          "path": "/name",
+          "kind": "environment"
+        }
+      ]
+    }
+  }
+}

@@ -10,7 +10,7 @@ import time
 from datetime import datetime, timezone
 
 from .audit import Audit, display
-from .config import load
+from .config import load, ConfigError
 from .gateway import Gateway, read_baseline, serve
 from .security import poisoned, Guard
 from . import __version__
@@ -149,6 +149,8 @@ async def inspect(args, audit, config, baseline):
                 findings.append({"tool": "", "reason": "configuration_changed", "severity": "high"})
         from .catalog import differences
         catalog_changes = differences(gateway.approved, gateway.snapshot(tools))
+        for entry in findings + catalog_changes:
+            entry["tool"] = audit.identifier(entry["tool"])
         print(json.dumps({"catalog_changes": catalog_changes, "status": "findings" if findings else "no_known_patterns_matched", "tool_count": len(tools), "findings": findings, "coverage": "Advertised tool metadata only; does not establish server safety."}, indent=2, ensure_ascii=True))
         return 2 if findings else 0
     finally:
@@ -224,6 +226,8 @@ def parser():
     sub.add_argument("--payload", help="Exact request JSON: name and arguments; never persisted by the gateway")
     sub.add_argument("--confirm", help="Review code printed by the review command")
     sub.add_argument("--interactive", action="store_true", help="Review arguments and require a typed confirmation in a real terminal")
+    sub = commands.add_parser("validate", help="Validate configuration without starting servers")
+    sub.add_argument("--config", required=True)
     commands.add_parser("doctor", help="Report optional runtime availability without installing or starting services")
     return p
 
@@ -232,6 +236,10 @@ def main():
     args = parser().parse_args()
     audit = None
     try:
+        if args.command == "validate":
+            config = load(args.config)
+            print(json.dumps({"valid": True, "policy_schema_version": config["policy"].get("schema_version", 1), "server_count": len(config["servers"])}))
+            return
         if args.command == "dashboard":
             from .dashboard import run
             if not 0 <= args.port <= 65535:
@@ -397,7 +405,7 @@ def main():
         if args.command == "demo":
             code = asyncio.run(feature_demo(audit) if args.features else demo(audit, args.dlp))
         elif args.command == "run":
-            print(f"MCP-Sentry: {args.mode} mode; audit at {audit.path}", file=sys.stderr)
+            print(f"MCP-Sentry: {args.mode} mode; private local audit enabled", file=sys.stderr)
             asyncio.run(serve(Gateway(config, audit, args.mode, baseline)))
             code = 0
         elif args.command in {"scan", "baseline"}:
@@ -424,7 +432,7 @@ def main():
     except Exception as exc:
         # Only controlled configuration messages are exposed. Backend failures
         # may contain credentials; do not print their exception representation.
-        detail = str(exc) if isinstance(exc, (ValueError, FileExistsError, FileNotFoundError)) else "Operation failed; verify paths, permissions and backend configuration."
+        detail = str(exc) if isinstance(exc, ConfigError) else "Operation failed; verify configuration, input and private state permissions. Use validate --config for offline validation; reviewed servers require --allow-exec and/or --allow-network."
         print("MCP-Sentry: " + detail, file=sys.stderr)
         code = 3
     finally:

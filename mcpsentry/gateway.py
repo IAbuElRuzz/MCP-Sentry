@@ -9,6 +9,7 @@ from pathlib import Path
 from .security import Guard, encode, fingerprint, poisoned
 from .transport import Backend, BackendError, LIMIT, VERSIONS
 from .http_transport import HTTPBackend
+from .jsonio import loads
 from . import __version__
 from .sandbox import protect_state
 from .approvals import Approvals
@@ -18,6 +19,7 @@ from .protections import inspect_catalog, inspect_response
 class Gateway:
     def __init__(self, config, audit, mode="enforce", baseline=None):
         self.config, self.audit, self.mode = config, audit, mode
+        self.audit.configure(config["policy"])
         self.guard = Guard(config["policy"])
         self.backends = {}
         self.approved = None
@@ -108,6 +110,21 @@ class Gateway:
         return {"tools": visible}
 
     async def call(self, params):
+        # Audit failures propagate: never forward an unaudited protected action.
+        import sqlite3
+        with self.audit.call_context() as context:
+            name = params.get("name", "") if isinstance(params, dict) else ""
+            self.audit.record("call_received", name)
+            try:
+                return await self._call(params)
+            except sqlite3.Error:
+                raise
+            except Exception:
+                event = "call_failed" if context["dispatched"] else "call_blocked"
+                self.audit.record(event, name, "error" if context["dispatched"] else "block", "inspection_failed")
+                return self.blocked("inspection_failed; outcome may be unknown" if context["dispatched"] else "inspection_failed")
+
+    async def _call(self, params):
         if set(params) - {"name", "arguments", "_meta"}:
             raise ValueError("Unsupported tools/call parameters")
         name, args = params.get("name"), params.get("arguments", {})
@@ -126,6 +143,7 @@ class Gateway:
         redacted = 0
         if self.mode == "enforce":
             args, reasons, redacted = self.guard.prepare_call(name, args)
+            self.audit.findings(["sensitive_data:" + c for c in self.guard.last_categories])
         else:
             reasons = self.guard.inspect_reasons(name, args)
         from .security import matches
@@ -136,6 +154,7 @@ class Gateway:
         if p.get("block_poisoning", True) and poisoned(tool):
             reasons.insert(0, "tool_poisoning")
         reasons.extend(inspect_catalog(name, tool, p))
+        self.audit.findings(reasons)
         reason = reasons[0] if reasons else None
         if reason and self.mode == "enforce":
             approved = False
@@ -172,7 +191,8 @@ class Gateway:
             public = {k: result[k] for k in ("structuredContent", "isError") if k in result}
             public["content"] = [{"type": "text", "text": block["text"]} for block in result["content"]]
             self.guard.observe(name, public)
-            public, response_reasons, response_redacted = inspect_response(name, public, p, self.mode == "enforce")
+            public, response_reasons, response_redacted = inspect_response(name, public, p, self.mode == "enforce", audit_findings=self.audit.findings)
+            self.audit.findings(response_reasons)
             if response_reasons:
                 self.audit.record("response_finding", name, "block" if self.mode == "enforce" else "would_block", response_reasons[0])
             if response_redacted:
@@ -225,13 +245,15 @@ async def serve(gateway):
                 if not raw:
                     break
                 if len(raw) > LIMIT:
+                    gateway.audit.record("protocol_rejected", decision="block", reason="invalid_request")
                     break
             except ValueError:
+                gateway.audit.record("protocol_rejected", decision="block", reason="invalid_request")
                 break
             request_id = None
             notify = False
             try:
-                message = json.loads(raw, parse_constant=lambda _: (_ for _ in ()).throw(ValueError("Non-finite JSON")))
+                message = loads(raw)
                 if not isinstance(message, dict) or message.get("jsonrpc") != "2.0" or not isinstance(message.get("method"), str):
                     raise ValueError("Invalid JSON-RPC request")
                 notify = "id" not in message
@@ -256,8 +278,14 @@ async def serve(gateway):
                     raise ValueError("Initialize the MCP session first")
                 elif method in {"tools/list", "tools/call"}:
                     if not started:
-                        await gateway.start()
-                        started = True
+                        try:
+                            await gateway.start()
+                            started = True
+                        except Exception:
+                            if method == "tools/call":
+                                with gateway.audit.call_context():
+                                    gateway.audit.record("call_blocked", params.get("name", ""), "block", "backend_failure")
+                            raise
                     result = await gateway.list_tools() if method == "tools/list" else await gateway.call(params)
                 else:
                     response = {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32601, "message": "Only tools/list and tools/call are supported"}}
@@ -266,6 +294,7 @@ async def serve(gateway):
                     continue
                 response = {"jsonrpc": "2.0", "id": request_id, "result": result}
             except (ValueError, TypeError, RecursionError):
+                gateway.audit.record("protocol_rejected", decision="block", reason="invalid_request")
                 response = {"jsonrpc": "2.0", "id": request_id, "error": {"code": -32602, "message": "Invalid request or parameters"}}
             except Exception:
                 # Backend messages and arguments must never leak via errors.
@@ -284,7 +313,7 @@ def read_baseline(path):
     path = Path(path)
     if path.stat().st_size > LIMIT:
         raise ValueError("Baseline too large")
-    data = json.loads(path.read_text())
+    data = loads(path.read_bytes())
     if not isinstance(data, dict) or data.get("version") not in (1, 2) or not isinstance(data.get("configuration"), str) or not isinstance(data.get("tools"), dict):
         raise ValueError("Invalid baseline")
     if any(not isinstance(k, str) or not isinstance(v, str) or not re.fullmatch(r"[a-f0-9]{64}", v) for k, v in data["tools"].items()):

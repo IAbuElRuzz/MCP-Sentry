@@ -1,5 +1,7 @@
 # Model-facing data boundary review
 
+Historical review snapshot. For the subsequent Community foundation changes and current test counts, see [implementation report](IMPLEMENTATION_REPORT.md).
+
 This implementation review closes specific exposure paths; it is not a certification or proof of zero disclosure.
 
 ## Changes

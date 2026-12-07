@@ -28,7 +28,7 @@ For sources that must never be exposed, deny their raw-record tools with `policy
 | Tool definition → model | Catalog DLP plus change detection | Avoid real customer examples in descriptions and schemas. |
 | Model → tool | Outbound DLP and destination restrictions | Direct client tools and bypass connections are outside coverage. |
 | Several outgoing calls → destination | Bounded cross-call correlation | Earlier fragments may already have disclosed information. |
-| Gateway → audit log | Decision metadata only | Tool aliases and timing can still reveal context. |
+| Gateway → audit log | Decision metadata only | Pseudonymous identifiers and timing remain private metadata; older rows may contain raw aliases. |
 
 **Do not use monitor mode as a privacy barrier.** It forwards policy violations. Disabling response DLP, removing block categories or adding allow rules also reduces protection. An approved recipient is not permission to expose the rest of a payload.
 
@@ -160,3 +160,14 @@ Only routed MCP arguments are observed. This does not inspect an MCP server's in
 Personal information has no universal pattern. Unlabeled names, inferred identity, unfamiliar encodings and fragmented responses can evade detection. Cross-call correlation currently covers outgoing arguments, not an accumulating model conversation. The gateway cannot see prior chat history, pasted text, client-native tools, or the AI provider's storage/training behavior. It cannot remove data already sent to a model. A no-match result is not a guarantee of anonymity.
 
 The [implementation review and regression tests](MODEL_BOUNDARY_REVIEW.md) cover default response blocking, structured and encoded results, error results, metadata stripping, inspection limits and sensitive catalog definitions. See [advanced protection](ADVANCED_PROTECTION.md) for troubleshooting and [runtime verification](CONTROLS.md) for wider integration limits.
+
+
+## Extensible local detection and resource rules
+
+The current foundation adds the trusted Python `Detector` protocol in `mcpsentry/detectors.py`. Detectors emit value-free metadata: category, detector ID, heuristic confidence, severity and recommended block action. `Finding` also carries the structured location in memory (excluded from repr/audit); its policy-ID tuple is unbound at classification time. The gateway audit attaches the configured policy pseudonym. Detection does not independently authorize forwarding.
+
+Known Azure storage/SAS, Google OAuth and webhook signatures complement existing token/private-key/structured-field detection. Optional Spanish DNI and standard Italian fiscal-code checksums and entropy detection are configured under `dlp.detectors`; see [policy examples](policy-engine.md). Checksum validation recognizes format consistency, not a person's identity. Italian omocodia variants and universal international identifiers are not claimed. Baseline labels/context/custom dictionaries remain local and support organization-specific classification without cloud requests.
+
+Extensions are trusted code injected programmatically, not imported from user policy. At most 16 injected detectors and 128 signals per detector are accepted; exceptions and invalid outputs produce an inspection-failure flag. In-process detector code must be bounded and cannot be forcibly stopped by this interface. Findings never contain matched values. Optional semantic commands have separate process limits and privacy assumptions.
+
+Sensitive file/environment *access* rules bind tools to specific argument fields and run before dispatch. They complement response DLP; they do not resolve remote symlinks, inspect files on disk, or prevent direct host/LLM access. See [policy engine](policy-engine.md), [known limitations](security-limitations.md), and the deliberately honest [false-positive/negative dataset](performance.md).

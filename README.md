@@ -1,5 +1,9 @@
 # MCP-Sentry
 
+**The Security and Governance Layer for Agentic AI.**
+
+Community Edition provides an experimental local MCP gateway today. The broader runtime agent, LLM gateway and enterprise control plane are planned, not current protection.
+
 ![MCP-Sentry: Your AI has tools. Give those tools boundaries. AI assistant traffic passes through a local policy gateway to connected tools.](docs/assets/mcp-sentry-cover.png)
 
 **Your AI assistant needs access to customer data. Does it also need permission to send that data anywhere?**
@@ -13,12 +17,18 @@ MCP-Sentry is a local security gateway between your MCP client and its tool serv
 
 Tool results are checked before reaching the model, and outgoing arguments are checked before reaching another tool. In enforce mode, detected sensitive results are withheld by default; deny raw-record tools when their contents must never reach the model. Only routed MCP traffic is covered, and detection has limits. [Privacy boundaries and examples](docs/DATA_PROTECTION.md).
 
-## Latest privacy changes
+## Latest security foundation changes
 
-- **Response DLP is now enabled by default**, including when `policy.responses` is omitted. Text, structured results and tool-error results are checked before delivery to the client. Explicit response redaction remains opt-in; a remaining finding withholds the result.
-- **Catalog DLP checks descriptions, titles and schemas** during discovery and before direct invocation. Approving a baseline does not override sensitive catalog findings. The scan command also reports them.
-- **Existing configurations may behave differently:** previously forwarded results can now be withheld. Review policies and restart the gateway after updating. Monitor mode and explicitly disabled response inspection can still expose original data.
-- **Latest implementation verification:** 162 tests discovered, 156 passed and 6 optional integration checks skipped. See the [model-facing boundary review](docs/MODEL_BOUNDARY_REVIEW.md) for evidence, skipped prerequisites and remaining limits.
+- **Data protection:** default response/catalog inspection, expanded local credential signatures, optional European checksum detectors and explicit sensitive-file/environment argument rules.
+- **Access control:** deterministic allow/deny precedence, versioned JSON policies, offline validation and fail-closed inspection failures. File rules require explicit bindings to reviewed tools.
+- **Compliance and auditability:** allowlisted audit events, generated call correlation IDs and HMAC-pseudonymous tool/server/policy identifiers. No payloads are stored in new audit events; old rows are not rewritten.
+- **Security observability:** local read-only dashboard, CLI reports, adversarial regression tests and reproducible performance/false-positive measurements.
+
+**Migration:** new events use pseudonymous tool identifiers; duplicate/nonfinite JSON and unsupported policy versions now fail validation. Legacy policy files remain supported. Response DLP remains on by default; monitor mode or explicit disabling can expose original data. See [policy configuration](docs/policy-engine.md) and [audit migration](docs/audit-logging.md).
+
+**Latest local verification:** 187 tests discovered, 186 passed, one opt-in Docker test skipped. Source/wheel builds, installed-wheel demo, static checks and dependency audit passed; desktop application compatibility and production load testing remain incomplete.
+
+[Assessment and evidence](docs/IMPLEMENTATION_REPORT.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Privacy](PRIVACY.md) · [Roadmap](ROADMAP.md) · [Enterprise capability matrix](docs/enterprise-architecture.md) · [Measured performance](docs/performance.md)
 
 For data that must never reach an LLM, deny raw-record tools and expose only reviewed, minimized outputs. `sensitive_sources` tracks subsequent transfers; it does not itself prevent initial model exposure. No detector can guarantee recognition of all personal information.
 
@@ -97,7 +107,7 @@ python3 -m mcpsentry sandbox-plan --config examples/sandbox.json
 python3 -m mcpsentry approvals list --state-dir .mcpsentry
 ```
 
-These features need explicit setup. Docker is not started automatically, approvals are disabled until configured, PDF requires `pip install -e '.[documents]'` (or `.[documents-pdfminer]`), and a real model must already be available locally. The latest run exercised local HTTP, dashboard, policy, audit and model-boundary checks; Docker, optional PDF and official SDK checks were skipped because their prerequisites were absent. See the [latest review](docs/MODEL_BOUNDARY_REVIEW.md) and the separate [runtime verification matrix](docs/CONTROLS.md#local-verification-status-for-this-implementation) for scope and previously recorded integration checks.
+These features need explicit setup. Docker is not started automatically, approvals are disabled until configured, PDF requires `pip install -e '.[documents]'` (or `.[documents-pdfminer]`), and a real model must already be available locally. The current verification includes local HTTP/dashboard, PDF extraction and official MCP SDK interaction. Docker remains an opt-in integration check. See the [current implementation report](docs/IMPLEMENTATION_REPORT.md) for exact counts and prerequisites; older review documents are historical snapshots.
 
 ## Try it
 
@@ -318,7 +328,7 @@ All listed categories block by default. `block_categories` can explicitly select
 
 Allow rules are exact JSON-pointer paths scoped to tool-name patterns and specific categories. They never broadly exempt the rest of the payload. Recipient fields that pass an explicit `recipient_allowlists` rule automatically receive an **email-only** exception for that field; the same email in `/body` is still blocked. Use allow rules to permit a known file-read tool's `/file_path` when appropriate. Exceptions do not override tool deny rules, call limits, tracked-source transfer controls, or inspection-limit failures.
 
-`sensitive_destinations` bypasses only tracked-source transfer checks, not the new DLP categories. Configure narrow DLP allow rules separately for intentional sensitive transfers. Logs and client errors contain stable reason/category codes only—never matched values, payload previews, or JSON paths whose keys could themselves contain sensitive data.
+`sensitive_destinations` is a deprecated compatibility field and no longer exempts destinations from any inspection. Listed destinations receive the same tracked-source, cross-call and capacity checks as other destinations. Use explicit reviewed redaction or exact-action approval for eligible intentional transfers. Logs and client errors contain stable reason/category codes only—never matched values, payload previews, or JSON paths whose keys could themselves contain sensitive data.
 
 Inspect a JSON argument file offline, without launching or contacting MCP servers:
 
@@ -331,7 +341,7 @@ python3 -m mcpsentry check --input payload.json --config mcpsentry.json --tool m
 
 ### Track data returned by sensitive sources
 
-`sensitive_sources` marks returned strings of 12 or more characters as sensitive. Strings inside structured JSON and JSON text blocks are tracked individually. Subsequent outbound arguments are compared after compatibility/zero-width normalization, case folding, and whitespace collapsing, including supported decoded representations. The cross-call window can also identify whole tracked values reconstructed from ordered fragments. Paraphrases, short values, arbitrary transforms, and fragments outside the retained window can evade it. Values stay in bounded session memory and are not persisted. If source tracking capacity is exceeded, untrusted destinations are blocked for the remainder of the session.
+`sensitive_sources` marks returned strings of 12 or more characters as sensitive. Strings inside structured JSON and JSON text blocks are tracked individually. Subsequent outbound arguments are compared after compatibility/zero-width normalization, case folding, and whitespace collapsing, including supported decoded representations. The cross-call window can also identify whole tracked values reconstructed from ordered fragments. Paraphrases, short values, arbitrary transforms, and fragments outside the retained window can evade it. Values stay in bounded session memory and are not persisted. If source tracking capacity is exceeded, all destinations are blocked for the remainder of the session.
 
 Enforce mode is the default. Monitor mode records `would_block` and **forwards policy-violating calls**:
 

@@ -18,6 +18,7 @@ import unicodedata
 from urllib.parse import unquote
 import zipfile
 import zlib
+from .detectors import Finding, detect as detect_extra, validate as validate_detectors
 from .documents import kind as document_kind, extract as extract_document
 from .semantic import validate as validate_semantic, context_categories, classify as classify_semantic
 
@@ -40,7 +41,7 @@ HEX = re.compile(r"(?<![A-Za-z0-9])(?:[A-Fa-f0-9]{2}){3,}(?![A-Za-z0-9])")
 DATA_URI = re.compile(r"data:[^\s,]{0,200};base64,([A-Za-z0-9+/_=-]+)", re.I)
 JWT = re.compile(r"(?<![A-Za-z0-9_-])([A-Za-z0-9_-]{8,})\.([A-Za-z0-9_-]{8,})\.([A-Za-z0-9_-]{8,})(?![A-Za-z0-9_-])")
 ESCAPE = re.compile(r"\\u([a-fA-F0-9]{4})|\\x([a-fA-F0-9]{2})")
-SECRET_FIELDS = frozenset({"password", "passwd", "pwd", "passwordhash", "secret", "secretkey", "apikey", "apisecret", "apitoken", "token", "auth", "accesskey", "awsaccesskeyid", "awssecretaccesskey", "accesstoken", "refreshtoken", "clientsecret", "sessiontoken", "authorization", "authentication", "credentials", "privatekey", "cookie", "setcookie", "connectionstring"})
+SECRET_FIELDS = frozenset({"password", "passwd", "pwd", "passwordhash", "secret", "secretkey", "apikey", "apisecret", "apitoken", "token", "auth", "accesskey", "awsaccesskeyid", "awssecretaccesskey", "accesstoken", "refreshtoken", "clientsecret", "sessiontoken", "authorization", "authentication", "credentials", "encryptionkey", "webhooksecret", "accountkey", "privatekey", "cookie", "setcookie", "connectionstring"})
 PERSONAL_FIELDS = frozenset({"fullname", "firstname", "lastname", "customername", "patientname", "employeename", "dateofbirth", "birthdate", "dob", "postaladdress", "homeaddress", "streetaddress", "passport", "passportnumber", "nationalid", "socialsecuritynumber", "ssn", "taxid", "fiscalcode", "codicefiscale", "accountnumber", "routingnumber", "medicalrecord", "medicalrecords", "diagnosis", "patientrecord", "healthrecord"})
 LABELED_PII = {"email": "email", "emailaddress": "email", "phone": "phone", "phonenumber": "phone", "mobile": "phone", "mobilenumber": "phone", "telephone": "phone", "telephonenumber": "phone", "cardnumber": "payment_card", "creditcardnumber": "payment_card", "cvv": "payment_card", "cvc": "payment_card", "iban": "iban", "ssn": "national_id"}
 ENCODED_FIELDS = frozenset({"base64", "contentbase64", "filebase64", "attachmentbase64", "bytes", "binary", "attachmentdata"})
@@ -49,12 +50,13 @@ MAX_BYTES = 1_048_576
 
 
 def validate_config(config):
-    allowed = {"enabled", "block_categories", "custom_terms", "custom_terms_env", "sensitive_fields", "allow_rules", "semantic"}
+    allowed = {"enabled", "block_categories", "custom_terms", "custom_terms_env", "sensitive_fields", "allow_rules", "semantic", "detectors"}
     if not isinstance(config, dict) or set(config) - allowed:
         raise ValueError("Invalid or unknown DLP configuration keys")
     if not isinstance(config.get("enabled", True), bool):
         raise ValueError("dlp.enabled must be boolean")
     validate_semantic(config.get("semantic", {}))
+    validate_detectors(config.get("detectors", {}))
     categories = config.get("block_categories", list(CATEGORIES))
     if not isinstance(categories, list) or any(not isinstance(x, str) or x not in CATEGORIES for x in categories):
         raise ValueError("Unknown DLP block category")
@@ -131,11 +133,15 @@ class Inspection:
     semantic_error: bool = False
     locations: tuple[tuple[str, str], ...] = field(default=(), repr=False)
     transfer_paths: tuple[str, ...] = field(default=(), repr=False)
+    findings: tuple[Finding, ...] = field(default=(), repr=False)
 
 
 class OutboundInspector:
-    def __init__(self, config, block_secrets=True):
+    def __init__(self, config, block_secrets=True, *, detectors=()):
         self.config = config
+        self.detectors = tuple(detectors)
+        if len(self.detectors) > 16:
+            raise ValueError("Too many local detectors")
         self.categories = set(config.get("block_categories", CATEGORIES))
         if not block_secrets:
             self.categories -= {"credentials", "private_key"}
@@ -157,7 +163,7 @@ class OutboundInspector:
             # a classifier finding across an entire request.
             for category in categories:
                 context.finding(category, "/@semantic")
-        return Inspection(tuple(sorted(context.found)), context.transfer, context.limited, not complete, tuple(sorted(context.locations)), tuple(sorted(context.transfer_paths)))
+        return Inspection(tuple(sorted(context.found)), context.transfer, context.limited, not complete or context.detector_failed, tuple(sorted(context.locations)), tuple(sorted(context.transfer_paths)), tuple(context.findings))
 
 
 class _Context:
@@ -170,8 +176,10 @@ class _Context:
         self.documents_seen = 0
         self.semantic_texts = []
         self.locations, self.transfer_paths = set(), set()
+        self.findings = []
+        self.detector_failed = False
 
-    def finding(self, category, path):
+    def finding(self, category, path, signal=None):
         if category not in self.inspector.categories:
             return
         if category == "email" and path in self.recipients:
@@ -180,6 +188,8 @@ class _Context:
             if fnmatch.fnmatchcase(self.tool, rule["tool"]) and rule["path"] == path and category in rule["categories"]:
                 return
         self.found.add(category)
+        if (category, path) not in self.locations:
+            self.findings.append(Finding(category, signal.detector_id if signal else 'builtin-' + category.replace('_', '-'), signal.confidence if signal else 0.8, signal.severity if signal else 'high', 'block', path))
         self.locations.add((category, path))
 
     def walk(self, value, path, depth, layers):
@@ -195,7 +205,7 @@ class _Context:
                 child = path + "/" + escaped
                 label = field_name(key)
                 if item is not None and item != "" and item != [] and item != {}:
-                    if type(item) is not bool and (label in SECRET_FIELDS or label.endswith(("password", "apikey", "accesstoken", "clientsecret", "privatekey", "secretkey"))):
+                    if type(item) is not bool and (label in SECRET_FIELDS or label.endswith(("password", "apikey", "accesstoken", "clientsecret", "privatekey", "secretkey", "secretaccesskey", "webhooksecret"))):
                         self.finding("private_key" if "privatekey" in label else "credentials", child)
                     if label in LABELED_PII:
                         self.finding(LABELED_PII[label], child)
@@ -365,6 +375,12 @@ class _Context:
                 self.explicit_binary(match.group(0), path, layer)
 
     def detect(self, text, path):
+        try:
+            for signal in detect_extra(text, self.inspector.config.get("detectors", {}), self.inspector.detectors):
+                self.finding(signal.category, path, signal)
+        except Exception:
+            self.detector_failed = True
+
         if self.inspector.config.get("semantic", {}).get("mode", "context") != "off":
             for category in context_categories(text):
                 self.finding(category, path)
