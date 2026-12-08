@@ -14,6 +14,7 @@ from . import __version__
 from .sandbox import protect_state
 from .approvals import Approvals
 from .protections import inspect_catalog, inspect_response
+from .schema import validate as validate_schema
 
 
 class Gateway:
@@ -102,6 +103,7 @@ class Gateway:
             reason = "tool_changed" if p.get("block_tool_changes", True) and self.changed(tool["name"], tools) else "tool_poisoning" if p.get("block_poisoning", True) and poisoned(tool) else None
             private_metadata = inspect_catalog(tool['name'], tool, p)
             reason = reason or (private_metadata[0] if private_metadata else None)
+            reason = reason or validate_schema(tool['inputSchema'], definition_only=True)
             if reason:
                 self.audit.record("catalog_finding", tool["name"], "alert", reason)
                 if self.mode == "enforce":
@@ -140,12 +142,19 @@ class Gateway:
             self.audit.record("call_blocked", "", "block", "unknown_tool")
             return self.blocked("unknown_tool")
         p = self.config["policy"]
+        schema_reason = validate_schema(tool['inputSchema'], args)
         redacted = 0
         if self.mode == "enforce":
             args, reasons, redacted = self.guard.prepare_call(name, args)
             self.audit.findings(["sensitive_data:" + c for c in self.guard.last_categories])
         else:
             reasons = self.guard.inspect_reasons(name, args)
+        if schema_reason:
+            reasons.append(schema_reason)
+        if redacted:
+            rewritten_schema_reason = validate_schema(tool['inputSchema'], args)
+            if rewritten_schema_reason:
+                reasons.append(rewritten_schema_reason)
         from .security import matches
         if self.approvals is not None and matches(name, p.get("approvals", {}).get("tools", [])):
             reasons.append("operator_approval_required")

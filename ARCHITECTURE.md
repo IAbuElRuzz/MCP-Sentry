@@ -21,7 +21,7 @@ flowchart LR
 | --- | --- | --- |
 | Protocol | `gateway.py`, `transport.py`, `http_transport.py`, `jsonio.py` | Backend adapters; strict bounded JSON; complete-message inspection |
 | Detection | `dlp.py`, `detectors.py`, `documents.py`, `semantic.py` | Trusted local `Detector` protocol; metadata-only `Finding` results |
-| Decisions | `security.py`, `protections.py`, `resources.py`, `redaction.py` | Deterministic Guard plus response/catalog inspection; JSON policy v1 |
+| Decisions | `security.py`, `schema.py`, `protections.py`, `resources.py`, `redaction.py` | Deterministic Guard plus response/catalog inspection; JSON policy v1 |
 | Stateful controls | `leaks.py`, `approvals.py`, `catalog.py` | Bounded local session history, exact-action approval, metadata fingerprints |
 | Audit | `audit.py`, `dashboard.py` | Allowlisted schema 2 SQLite events; future sinks must preserve durability/failure semantics |
 | Operations | `cli.py`, `config.py`, `setup.py`, `sandbox.py` | Offline validation/testing, explicit client setup, optional fixed Docker profile |
@@ -87,3 +87,5 @@ One stdio session serializes client calls. Independent processes provide indepen
 ## Decisions and prerequisites
 
 Keep a modular monolith: the current tests and adapters already enforce the relevant boundary; replacing them would increase risk. Policy v1 adds metadata and explicit resource bindings without replacing existing JSON semantics. No client-supplied identity/team field grants authority. A future remote service requires authenticated transport, trusted identity derivation, tenant isolation, quotas, key management and durability design before reuse at scale.
+
+Tool input schema definitions and actual original/redacted arguments receive [bounded validation](docs/schema-validation.md). Unsupported schemas fail closed in enforce mode. This is an experimental subset, not general JSON Schema conformance; output schemas are not yet enforced.

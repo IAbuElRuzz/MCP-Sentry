@@ -2,6 +2,8 @@
 
 ## Unreleased — Community security foundation
 
+- Added bounded input-schema and tool-argument validation before dispatch and after redaction, with fixed audit codes and explicit unsupported-schema blocking. Added conformance/adversarial tests and documented supported keywords and public/private documentation boundaries.
+
 - Removed the tracked-transfer/cross-call/capacity bypass for legacy `sensitive_destinations`; trusted entries now receive the same checks. Added nested structured-content secret withholding and privacy-safe audit regression coverage.
 
 - Versioned policy metadata and offline `validate`; strict bounded JSON rejects duplicate keys, nonfinite numbers and excessive depth.

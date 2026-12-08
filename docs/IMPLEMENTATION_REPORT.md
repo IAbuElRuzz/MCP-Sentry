@@ -1,5 +1,7 @@
 # Community security foundation — implementation report
 
+Historical foundation report for commit `f3db96c` (subsequently pushed). Later schema-validation work and its verification are documented in [schema validation](schema-validation.md); the counts below describe the foundation snapshot.
+
 Completed local implementation pass: 2026-12-07. Scope: Phase 1 hardening and selected Phase 2 capabilities in the existing repository. Phase 1 is substantially strengthened, **not a declaration of production readiness or completion of the full product vision**. A local commit was subsequently authorized. No push, history rewrite, license change, commercial dependency or social-post file is part of this work.
 
 ## Executive outcome

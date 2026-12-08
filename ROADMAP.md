@@ -11,6 +11,10 @@ Community Edition remains independently deployable, MIT-licensed and useful with
 | 3 — Enterprise (planned) | Authenticated policy distribution, trusted identity, tenant isolation, central audit, retention and SIEM adapters | Threat model, tenant isolation tests, authorization review and operational requirements before implementation |
 | 4 — Broader AI platform (planned) | Provider-aware LLM gateway, host runtime agent, egress enforcement and incident workflows | Actual interception/enforcement tests for each new boundary; no coverage claims before then |
 
+## Current Phase 2 increment
+
+Bounded tool-argument schema validation is implemented for common object/array/type/value constraints and combinators, with post-redaction revalidation and explicit rejection of unsupported features. See [schema support and tests](docs/schema-validation.md). Full general JSON Schema support, references and output-schema enforcement remain unfinished.
+
 ## Next priorities after this implementation
 
 - Independently review parser, redactor, approval and audit boundaries.

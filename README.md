@@ -20,15 +20,15 @@ Tool results are checked before reaching the model, and outgoing arguments are c
 ## Latest security foundation changes
 
 - **Data protection:** default response/catalog inspection, expanded local credential signatures, optional European checksum detectors and explicit sensitive-file/environment argument rules.
-- **Access control:** deterministic allow/deny precedence, versioned JSON policies, offline validation and fail-closed inspection failures. File rules require explicit bindings to reviewed tools.
+- **Access control:** deterministic allow/deny precedence, versioned JSON policies, offline validation, bounded tool-argument schema validation and fail-closed inspection failures. File rules require explicit bindings to reviewed tools.
 - **Compliance and auditability:** allowlisted audit events, generated call correlation IDs and HMAC-pseudonymous tool/server/policy identifiers. No payloads are stored in new audit events; old rows are not rewritten.
 - **Security observability:** local read-only dashboard, CLI reports, adversarial regression tests and reproducible performance/false-positive measurements.
 
 **Migration:** new events use pseudonymous tool identifiers; duplicate/nonfinite JSON and unsupported policy versions now fail validation. Legacy policy files remain supported. Response DLP remains on by default; monitor mode or explicit disabling can expose original data. See [policy configuration](docs/policy-engine.md) and [audit migration](docs/audit-logging.md).
 
-**Latest local verification:** 187 tests discovered, 186 passed, one opt-in Docker test skipped. Source/wheel builds, installed-wheel demo, static checks and dependency audit passed; desktop application compatibility and production load testing remain incomplete.
+**Latest local verification:** 205 tests discovered, 204 passed, one opt-in Docker test skipped, including 18 new schema tests. Source/wheel builds, installed-wheel demo and static checks passed. The [foundation dependency audit](docs/performance.md#dependency-snapshot) remains a dated snapshot; desktop application compatibility and production load testing remain incomplete.
 
-[Assessment and evidence](docs/IMPLEMENTATION_REPORT.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Privacy](PRIVACY.md) · [Roadmap](ROADMAP.md) · [Enterprise capability matrix](docs/enterprise-architecture.md) · [Measured performance](docs/performance.md)
+[Documentation index](docs/README.md) · [Schema validation and compatibility](docs/schema-validation.md) · [Assessment and evidence](docs/IMPLEMENTATION_REPORT.md) · [Architecture](ARCHITECTURE.md) · [Threat model](THREAT_MODEL.md) · [Privacy](PRIVACY.md) · [Roadmap](ROADMAP.md) · [Enterprise capability matrix](docs/enterprise-architecture.md) · [Measured performance](docs/performance.md)
 
 For data that must never reach an LLM, deny raw-record tools and expose only reviewed, minimized outputs. `sensitive_sources` tracks subsequent transfers; it does not itself prevent initial model exposure. No detector can guarantee recognition of all personal information.
 
