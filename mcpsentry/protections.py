@@ -54,7 +54,7 @@ def validate(policy):
 
 
 def destination_reasons(name, arguments, config):
-    from .security import at_pointer, MISSING
+    from .security import at_pointer
     reasons, safe_paths = [], []
     for rule in config.get('rules', []):
         if not fnmatch.fnmatchcase(name, rule['tool']):

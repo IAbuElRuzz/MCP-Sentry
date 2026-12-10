@@ -4,7 +4,11 @@ Redaction is opt-in and affects only explicitly selected string fields. Candidat
 
 MCP-Sentry is an experimental client-facing stdio gateway for local stdio and remote HTTP MCP servers. It has not received an independent security audit. The README lists current coverage and limitations.
 
-Do not include credentials, customer records, raw tool responses, or private server configurations in public issues. Report reproducible security problems with inert examples and describe whether the issue bypasses a configured policy, discloses audit data, or crosses the documented protocol boundary.
+## Reporting a vulnerability
+
+**Report vulnerabilities privately, never in public issues.** Use GitHub private vulnerability reporting: open the repository's **Security** tab and choose **Report a vulnerability** (direct link: <https://github.com/IAbuElRuzz/MCP-Sentry/security/advisories/new>). Reports are visible only to maintainers until an advisory is published.
+
+Include a reproduction with inert, synthetic data, and describe whether the issue bypasses a configured policy, discloses audit data, or crosses the documented protocol boundary. Do not include credentials, customer records, raw tool responses, or private server configurations in any report or issue. This is a volunteer-maintained experimental project; there is no bug bounty or guaranteed response time, but confirmed issues are fixed and credited in the advisory unless you ask otherwise.
 
 Only the current development version receives fixes. Do not rely on this MVP as the sole control for untrusted code: server subprocesses retain your OS permissions. A tool may perform side effects before returning a blocked response or timing out.
 

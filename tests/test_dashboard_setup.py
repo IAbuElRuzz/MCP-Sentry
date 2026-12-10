@@ -1,4 +1,3 @@
-import copy
 import io
 import json
 import os
@@ -11,7 +10,7 @@ import unittest
 from unittest.mock import patch
 from mcpsentry.audit import Audit
 from mcpsentry.dashboard import Reader, make_server, ASSETS
-from mcpsentry.setup import plan, apply, rollback, target_path
+from mcpsentry.setup import plan, apply, rollback
 from mcpsentry.cli import demo_config
 
 
