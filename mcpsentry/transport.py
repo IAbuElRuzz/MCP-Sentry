@@ -26,6 +26,8 @@ class Backend:
         self.counter = 0
         self.lock = asyncio.Lock()
         self.broken = False
+        # Set when the server announces a tool catalog change; cleared by discovery.
+        self.catalog_stale = False
         self.container_name = "mcpsentry-" + uuid.uuid4().hex if "sandbox" in spec else None
 
     async def start(self):
@@ -81,6 +83,8 @@ class Backend:
             if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
                 raise BackendError("invalid_backend_message")
             if "method" in message:
+                if message["method"] == "notifications/tools/list_changed":
+                    self.catalog_stale = True
                 if "id" in message:
                     await self.send({"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": "Server-initiated requests are not supported"}})
                 # Notifications are not forwarded into the client's context.

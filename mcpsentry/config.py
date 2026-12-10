@@ -89,13 +89,18 @@ def _load(path):
         if "sandbox" in spec and any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) or any(c in v for c in ("\n", "\r", "\x00")) for k, v in env.items()):
             raise ValueError("Sandbox environment requires valid names and single-line values")
     policy = data.setdefault("policy", {})
-    keys(policy, {"default", "allow", "deny", "sensitive_sources", "sensitive_destinations", "recipient_allowlists", "argument_constraints", "call_limits", "dlp", "redaction", "cross_call", "require_sandbox", "approvals", "block_secrets", "block_tool_changes", "block_poisoning", "destinations", "responses", "schema_version", "id", "description", "resources"}, "policy")
+    keys(policy, {"default", "allow", "deny", "sensitive_sources", "sensitive_destinations", "recipient_allowlists", "argument_constraints", "call_limits", "dlp", "redaction", "cross_call", "require_sandbox", "approvals", "block_secrets", "block_tool_changes", "block_poisoning", "destinations", "responses", "schema_version", "id", "description", "resources", "catalog"}, "policy")
     if type(policy.get("schema_version", 1)) is not int or policy.get("schema_version", 1) != 1:
         raise ValueError("Unsupported policy schema version")
     if not isinstance(policy.get("id", "default"), str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", policy.get("id", "default")):
         raise ValueError("Policy id must be a bounded identifier")
     if not isinstance(policy.get("description", ""), str) or len(policy.get("description", "")) > 2048:
         raise ValueError("Policy description must be bounded text")
+    catalog = policy.get("catalog", {})
+    keys(catalog, {"refresh_seconds"}, "catalog")
+    refresh = catalog.get("refresh_seconds", 0)
+    if isinstance(refresh, bool) or not isinstance(refresh, (int, float)) or not math.isfinite(refresh) or not 0 <= refresh <= 300:
+        raise ValueError("catalog.refresh_seconds must be between 0 and 300")
     from .resources import validate as validate_resources
     validate_resources(policy.get("resources", {}))
     if not isinstance(policy.get("require_sandbox", False), bool):

@@ -1,7 +1,6 @@
 """A deliberately small tools-only MCP server and upstream client."""
 
 import asyncio
-import json
 import re
 import time
 from pathlib import Path
@@ -28,6 +27,14 @@ class Gateway:
         self.routes = {}
         self.catalog_components = {}
         self.approvals = Approvals(audit.path.parent) if config["policy"].get("approvals", {}).get("enabled", False) else None
+        # 0 (default) refreshes the upstream catalog before every call.
+        self.refresh_seconds = config["policy"].get("catalog", {}).get("refresh_seconds", 0)
+        self.clock = time.monotonic
+        self.cached_tools = None
+        self.fresh_until = 0.0
+        # Open alert keys: an unchanged finding is recorded once, not per call.
+        self.open_changes = set()
+        self.open_listing_findings = set()
 
     async def start(self):
         try:
@@ -53,6 +60,8 @@ class Gateway:
         from .catalog import components
         tools, routes, hashes = [], {}, {}
         for name, backend in self.backends.items():
+            # Clear first: a notification during this listing marks it stale again.
+            backend.catalog_stale = False
             for tool in await backend.tools():
                 if not isinstance(tool, dict) or not isinstance(tool.get("name"), str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", tool["name"]):
                     raise BackendError("invalid_tool_name")
@@ -71,9 +80,18 @@ class Gateway:
             raise BackendError("aggregate_catalog_too_large")
         self.routes = routes
         self.catalog_components = hashes
+        self.cached_tools = tools
+        self.fresh_until = self.clock() + self.refresh_seconds
         if self.guard.window is not None:
             self.guard.window.destinations = {alias: backend.name for alias, (backend, _) in routes.items()}
         return tools
+
+    async def catalog(self, force=False):
+        """Return (tools, refreshed). Reuse the catalog only within the configured TTL."""
+        if (not force and self.cached_tools is not None and self.refresh_seconds > 0 and self.clock() < self.fresh_until
+                and not any(backend.catalog_stale for backend in self.backends.values())):
+            return self.cached_tools, False
+        return await self.discover(), True
 
     def snapshot(self, tools):
         # Bind approvals to configured command, arguments, cwd and environment,
@@ -87,17 +105,23 @@ class Gateway:
     def catalog_findings(self, tools):
         from .catalog import differences
         changes = differences(self.approved, self.snapshot(tools))
+        current = set()
         for change in changes:
             reason = change["reason"]
             if change["fields"]:
                 reason += ":" + ",".join(change["fields"])
-            self.audit.record("catalog_change", change["tool"], "alert", reason)
+            key = (change["tool"], reason)
+            current.add(key)
+            if key not in self.open_changes:
+                self.audit.record("catalog_change", change["tool"], "alert", reason)
+        # Resolved changes drop out, so a later recurrence is alerted again.
+        self.open_changes = current
         return changes
 
     async def list_tools(self):
         tools = await self.discover()
         self.catalog_findings(tools)
-        visible = []
+        visible, current = [], set()
         for tool in tools:
             p = self.config["policy"]
             reason = "tool_changed" if p.get("block_tool_changes", True) and self.changed(tool["name"], tools) else "tool_poisoning" if p.get("block_poisoning", True) and poisoned(tool) else None
@@ -105,10 +129,13 @@ class Gateway:
             reason = reason or (private_metadata[0] if private_metadata else None)
             reason = reason or validate_schema(tool['inputSchema'], definition_only=True)
             if reason:
-                self.audit.record("catalog_finding", tool["name"], "alert", reason)
+                current.add((tool["name"], reason))
+                if (tool["name"], reason) not in self.open_listing_findings:
+                    self.audit.record("catalog_finding", tool["name"], "alert", reason)
                 if self.mode == "enforce":
                     continue
             visible.append(tool)
+        self.open_listing_findings = current
         return {"tools": visible}
 
     async def call(self, params):
@@ -133,11 +160,14 @@ class Gateway:
         if not isinstance(name, str) or not isinstance(args, dict):
             raise ValueError("Tool name and argument object required")
         started = time.monotonic()
-        # Always refresh immediately before dispatch. This cannot prevent a
-        # dishonest server from lying about behavior or changing after the check.
-        tools = await self.discover()
-        self.catalog_findings(tools)
+        # Refresh before dispatch unless a bounded TTL is configured. Neither
+        # prevents a dishonest server from lying or changing after the check.
+        tools, refreshed = await self.catalog()
         tool = next((t for t in tools if t["name"] == name), None)
+        if tool is None and not refreshed:
+            tools, refreshed = await self.catalog(force=True)
+            tool = next((t for t in tools if t["name"] == name), None)
+        self.catalog_findings(tools)
         if tool is None:
             self.audit.record("call_blocked", "", "block", "unknown_tool")
             return self.blocked("unknown_tool")
@@ -228,6 +258,8 @@ class Gateway:
         for backend in reversed(list(self.backends.values())):
             await backend.close()
         self.backends.clear()
+        self.cached_tools, self.fresh_until = None, 0.0
+        self.open_changes, self.open_listing_findings = set(), set()
         self.guard.values.clear()
         self.guard.last_inspection = None
         if self.guard.window is not None:
