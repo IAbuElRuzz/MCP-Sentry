@@ -60,13 +60,15 @@ def pinned_connection(host, port, addresses, timeout, secure):
     return connection
 
 
-def decode_message(raw, request_id):
+def decode_message(raw, request_id, on_notification=None):
     message = loads(raw)
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
         raise BackendError("invalid_http_message")
     if "method" in message:
         if "id" in message:
             raise BackendError("http_server_requests_unsupported")
+        if on_notification is not None:
+            on_notification(message["method"])
         return None
     if type(message.get("id")) is not int or message["id"] != request_id:
         raise BackendError("mismatched_http_response")
@@ -75,7 +77,7 @@ def decode_message(raw, request_id):
     return message["result"]
 
 
-def read_result(response, request_id, deadline):
+def read_result(response, request_id, deadline, on_notification=None):
     content_type = response.getheader("Content-Type", "").split(";", 1)[0].strip().lower()
     if response.getheader("Content-Encoding", "identity").lower() != "identity":
         raise BackendError("http_encoding_unsupported")
@@ -92,7 +94,7 @@ def read_result(response, request_id, deadline):
         if content_type == "application/json":
             buffer += chunk
             if not chunk:
-                result = decode_message(buffer, request_id)
+                result = decode_message(buffer, request_id, on_notification)
                 if result is None:
                     raise BackendError("http_response_missing")
                 return result
@@ -110,7 +112,7 @@ def read_result(response, request_id, deadline):
                     lines = []
                     if not payload.strip():
                         continue
-                    result = decode_message(payload, request_id)
+                    result = decode_message(payload, request_id, on_notification)
                     if result is not None:
                         return result
             elif line.startswith(b"data:"):
@@ -149,6 +151,10 @@ class HTTPBackend(Backend):
                 raise BackendError("backend_unavailable")
             self.counter += 1
             return await self._exchange_async({"jsonrpc": "2.0", "id": self.counter, "method": method, "params": params or {}})
+
+    def _notified(self, method):
+        if method == "notifications/tools/list_changed":
+            self.catalog_stale = True
 
     def _abort(self):
         connection = self.connection
@@ -215,7 +221,7 @@ class HTTPBackend(Backend):
                 if not 1 <= len(session) <= 1024 or any(not 0x21 <= ord(c) <= 0x7e for c in session):
                     raise BackendError("invalid_http_session_id")
                 self.session_id = session
-            return read_result(response, message["id"], deadline)
+            return read_result(response, message["id"], deadline, self._notified)
         finally:
             connection.close()
             self.connection = None

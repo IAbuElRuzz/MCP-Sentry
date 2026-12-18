@@ -137,7 +137,7 @@ def pdf_pdfminer(raw):
 
 def pdf(raw):
     try:
-        import pypdf
+        import pypdf  # noqa: F401 -- availability check selects the parser
     except ImportError:
         return pdf_pdfminer(raw)
     return pdf_pypdf(raw)

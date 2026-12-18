@@ -2,6 +2,9 @@
 
 ## Unreleased — Community security foundation
 
+- Documented private vulnerability reporting in SECURITY.md, restructured ROADMAP.md into versioned public milestones, removed unused imports and added Ruff F401 to CI.
+- Added optional bounded catalog caching (`policy.catalog.refresh_seconds`, default 0 = refresh before every call) with early invalidation on `notifications/tools/list_changed` and forced refresh for unknown tools. Catalog change/finding alerts are now recorded once per unchanged finding instead of on every call or listing.
+
 - Added bounded input-schema and tool-argument validation before dispatch and after redaction, with fixed audit codes and explicit unsupported-schema blocking. Added conformance/adversarial tests and documented supported keywords and public/private documentation boundaries.
 
 - Removed the tracked-transfer/cross-call/capacity bypass for legacy `sensitive_destinations`; trusted entries now receive the same checks. Added nested structured-content secret withholding and privacy-safe audit regression coverage.

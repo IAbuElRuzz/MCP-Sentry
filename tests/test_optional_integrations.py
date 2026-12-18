@@ -1,6 +1,5 @@
 """Real integrations run only when their dependencies/runtimes are present."""
 
-import asyncio
 import importlib.util
 import json
 import os

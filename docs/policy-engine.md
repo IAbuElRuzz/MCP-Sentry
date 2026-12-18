@@ -32,6 +32,19 @@ Place this object under `policy` in a full config. **Resource rules require expl
 
 The implementation is a central Guard plus reusable catalog/response enforcement; it is not a general ABAC language. Team, organization and actor identity rules are **planned**, not accepted from arbitrary MCP `_meta`. Server/tool selection and environment are locally configured trusted context. Policy version is the schema version, not a cryptographically authenticated policy release.
 
+## Catalog refresh
+
+By default the gateway re-lists every upstream catalog immediately before each `tools/call` (`refresh_seconds: 0`). For deployments with remote or slow servers, a bounded cache can be enabled under `policy`:
+
+```json
+{"catalog": {"refresh_seconds": 30}}
+```
+
+- Valid range is 0–300 seconds. A client `tools/list` always refreshes and restarts the window.
+- A cached catalog is discarded early when a server sends `notifications/tools/list_changed` (stdio, or inline SSE on HTTP), and an unknown tool name forces one refresh before it is rejected.
+- **Trade-off:** a server that silently changes a tool definition without notifying is detected up to `refresh_seconds` later. Approval baselines, change blocking, poisoning checks and catalog DLP still run on every call against the cached definitions; neither mode prevents a dishonest server from changing behavior after the check.
+- `catalog_change` and `catalog_finding` audit alerts are recorded once while a finding is unchanged, not on every call or listing. A resolved finding that recurs is recorded again.
+
 ## Sensitive resources
 
 File defaults include `.env*`, SSH files, AWS credentials, `.npmrc`, `.pypirc`, `.netrc`, private-key bundles, credentials/secrets JSON, Terraform state and common production/secret manifest names. Environment defaults cover API keys, secret/token/password/private-key names and `DATABASE_URL`; ordinary `LOG_LEVEL` is not blocked solely for being configuration.
