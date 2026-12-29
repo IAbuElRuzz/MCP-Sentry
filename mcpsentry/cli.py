@@ -17,7 +17,7 @@ from . import __version__
 from .dlp import OutboundInspector, MAX_BYTES
 from .approvals import Approvals
 from .sandbox import command as sandbox_command, protect_state
-from .runtimes import client_executable
+from .runtimes import client_executable, unsupported_platform
 
 
 def activity_line(event):
@@ -234,6 +234,11 @@ def parser():
 
 def main():
     args = parser().parse_args()
+    # Refuse up front: partial protection on an untested platform is misleading.
+    unsupported = unsupported_platform()
+    if unsupported:
+        print("MCP-Sentry: " + unsupported, file=sys.stderr)
+        raise SystemExit(3)
     audit = None
     try:
         if args.command == "validate":

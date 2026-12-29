@@ -2,6 +2,7 @@
 
 ## Unreleased — Community security foundation
 
+- Documented macOS and Linux as the supported platforms. The CLI and setup now refuse Windows with a fixed message before reading configuration or creating state; previously they failed later with a generic error. macOS runs in CI.
 - CI now enforces Ruff pyflakes, bugbear and bandit rules and a 75% branch-coverage floor including subprocesses, runs CodeQL, and pins actions to commit SHAs updated by Dependabot. The macOS document memory watchdog calls `/bin/ps` by absolute path instead of searching `PATH`.
 - Documented private vulnerability reporting in SECURITY.md, restructured ROADMAP.md into versioned public milestones, removed unused imports and added Ruff F401 to CI.
 - Added optional bounded catalog caching (`policy.catalog.refresh_seconds`, default 0 = refresh before every call) with early invalidation on `notifications/tools/list_changed` and forced refresh for unknown tools. Catalog change/finding alerts are now recorded once per unchanged finding instead of on every call or listing.

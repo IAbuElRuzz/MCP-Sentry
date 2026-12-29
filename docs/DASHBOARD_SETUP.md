@@ -86,7 +86,8 @@ Add `--apply` to write the configuration and create a private backup. For remote
 | Cursor | `~/.cursor/mcp.json` |
 | Claude Desktop on macOS | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop on Linux | `~/.config/Claude/claude_desktop_config.json` |
-| Claude Desktop on Windows | `%APPDATA%/Claude/claude_desktop_config.json` |
+
+Windows is not supported; setup refuses to write a client configuration there. See [supported platforms](deployment.md#supported-platforms).
 
 Use `--target /path/to/client.json` for another location, including a project-specific Cursor configuration. Use `--state-dir` to choose the gateway audit directory and optional `--baseline` to pin an approved catalog. The generated entry uses the current Python interpreter and an absolute packaged launcher, config path and state path so desktop working directories do not matter. Keep that interpreter and MCP-Sentry installation/checkout available. Upstream executable discovery still depends on the client's environment; use absolute upstream commands where needed.
 
