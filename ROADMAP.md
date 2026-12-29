@@ -35,7 +35,7 @@ Goal: anyone can install, evaluate and report issues safely, with honest expecta
 - ✅ Optional bounded catalog caching with `list_changed` invalidation and de-duplicated catalog alerts ([details](docs/policy-engine.md#catalog-refresh)).
 - [ ] **Release pipeline:** tagged releases to PyPI via trusted publishing, SBOM and build provenance attached to each release, changelog cut from *Unreleased*.
 - ✅ CI hardening: Ruff pyflakes, bugbear and bandit rules, subprocess-aware coverage with a 75% floor, CodeQL, Dependabot and SHA-pinned actions.
-- [ ] **Supported platforms statement:** the runtime currently relies on POSIX facilities (`fcntl`, process groups, `/dev/fd`). Either add a Windows path with a CI job or document macOS/Linux as the supported set and make setup refuse Windows clearly.
+- ✅ Supported platforms: macOS and Linux, both tested in CI; Windows is refused with a clear message ([details](docs/deployment.md#supported-platforms)).
 - [ ] **Verified quickstart:** `pip install mcp-sentry` → `mcpsentry setup` → working Claude Desktop/Cursor session, checked on a clean macOS and Linux machine and recorded in [deployment](docs/deployment.md).
 - ✅ Private vulnerability reporting enabled on GitHub and documented in [SECURITY.md](SECURITY.md).
 - [ ] **Community health:** issue/PR templates, labelled good-first issues, code of conduct.

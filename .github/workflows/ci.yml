@@ -7,10 +7,15 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         python: ['3.11', '3.12', '3.13']
+        include:
+          - os: macos-latest
+            python: '3.12'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -24,6 +29,25 @@ jobs:
       - run: python -m mcpsentry policy-test --config examples/protection-policy.json --input examples/policy-scenarios.json
       - run: python -m mcpsentry validate --config examples/resource-policy.json
       - run: PYTHONPATH=. python scripts/evaluate_security.py
+  windows-refusal:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Unsupported platform is refused before any state is written
+        shell: bash
+        run: |
+          python -m mcpsentry --version
+          status=0
+          python -m mcpsentry demo --state-dir state 2> refusal.txt || status=$?
+          cat refusal.txt
+          test "$status" -eq 3
+          grep -q "Windows is not supported" refusal.txt
+          test ! -e state
   optional-integrations:
     runs-on: ubuntu-latest
     steps:

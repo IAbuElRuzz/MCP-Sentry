@@ -2,6 +2,20 @@
 
 Status: implemented single-user stdio gateway on macOS/Linux, Python 3.11+. Start with synthetic tools; review the target MCP server before granting execution/network authority.
 
+## Supported platforms
+
+| Platform | Status | Evidence |
+| --- | --- | --- |
+| Linux (x86-64), Python 3.11–3.13 | Supported | Full test suite and demos in CI on every pull request |
+| macOS, Python 3.12 | Supported | Full test suite and demos in CI on every pull request |
+| Windows | **Not supported** | Every command except `--help`/`--version` exits with status 3 before reading configuration or creating state; CI checks this |
+
+Windows is refused, not degraded, because the gateway relies on POSIX controls with no tested equivalent: owner and permission checks on audit files, `O_NOFOLLOW` and `fcntl` locking, process-group termination of upstream servers, `/dev/fd` environment passing, and `resource` limits on document and classifier workers. WSL runs a Linux environment but has not been tested. Other POSIX systems may work and are also untested.
+
+macOS document workers have a weaker, polled memory limit than Linux; see [runtime controls](CONTROLS.md).
+
+## Install
+
 ```sh
 python3 -m venv .venv
 .venv/bin/python -m pip install --upgrade pip

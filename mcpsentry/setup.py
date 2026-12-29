@@ -9,6 +9,7 @@ import tempfile
 import uuid
 from .config import load
 from .gateway import read_baseline
+from .runtimes import unsupported_platform
 
 MAX_CONFIG = 1_000_000
 
@@ -36,8 +37,6 @@ def target_path(client):
         return home / '.cursor/mcp.json'
     if sys.platform == 'darwin':
         return home / 'Library/Application Support/Claude/claude_desktop_config.json'
-    if sys.platform == 'win32':
-        return Path(os.environ['APPDATA']) / 'Claude/claude_desktop_config.json'
     return home / '.config/Claude/claude_desktop_config.json'
 
 
@@ -70,6 +69,9 @@ def atomic(path, raw):
 
 
 def plan(client, config_path, state_dir, target=None, allow_exec=False, allow_network=False, baseline=None, remove=()):
+    unsupported = unsupported_platform()
+    if unsupported:
+        raise ValueError(unsupported)
     config_path = Path(config_path).expanduser().resolve()
     config = load(config_path)
     if any('url' not in s for s in config['servers'].values()) and not allow_exec:
