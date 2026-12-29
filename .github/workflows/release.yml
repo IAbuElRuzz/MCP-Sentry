@@ -1,0 +1,107 @@
+name: release
+# A version tag builds, attests and drafts a GitHub release. Pull requests that
+# touch the pipeline, and manual runs, stop after the build. See docs/releasing.md.
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/requirements-release.txt
+      - scripts/release_notes.py
+      - pyproject.toml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: mkdir evidence
+      - name: Check tag, versions and changelog
+        if: github.ref_type == 'tag'
+        run: python -m scripts.release_notes "$GITHUB_REF_NAME" > evidence/RELEASE_NOTES.md
+      - run: python -m unittest discover -s tests
+      - run: python -m pip install -r .github/requirements-release.txt
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Install the wheel alone, smoke test it and describe its contents
+        run: |
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install dist/*.whl
+          (cd "$RUNNER_TEMP" && clean/bin/mcpsentry demo --state-dir smoke)
+          "$RUNNER_TEMP/clean/bin/pip" uninstall --yes pip
+          cyclonedx-py environment "$RUNNER_TEMP/clean/bin/python" --pyproject pyproject.toml --output-reproducible --of JSON -o evidence/sbom.cdx.json
+      - name: Record detector evaluation and benchmarks
+        env:
+          PYTHONPATH: .
+        run: |
+          python scripts/evaluate_security.py > evidence/detector-evaluation.json
+          python scripts/benchmark.py --iterations 100 > evidence/benchmark.json
+      - run: cd dist && sha256sum * > ../evidence/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: evidence
+          path: evidence/
+          if-no-files-found: error
+  github-release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: evidence
+          path: evidence
+      - name: Attest build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Attest SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+          sbom-path: evidence/sbom.cdx.json
+      - name: Draft the release for maintainer review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv evidence/RELEASE_NOTES.md notes.md
+          prerelease=()
+          if [[ "$GITHUB_REF_NAME" =~ (a|b|rc)[0-9]+$ ]]; then prerelease=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" dist/* evidence/* --draft --verify-tag "${prerelease[@]}" --title "$GITHUB_REF_NAME" --notes-file notes.md
+  pypi:
+    # Off until a maintainer configures a trusted publisher and sets the variable.
+    if: github.event_name == 'push' && github.ref_type == 'tag' && vars.PYPI_PUBLISH == 'true'
+    needs: github-release
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3

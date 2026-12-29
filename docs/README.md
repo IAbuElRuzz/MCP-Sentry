@@ -11,6 +11,7 @@ Public product documentation belongs in this repository so reviews and releases 
 | [Policy engine](policy-engine.md) / [schema validation](schema-validation.md) | Configuration, deterministic decisions and argument validation |
 | [Data protection](DATA_PROTECTION.md) / [advanced protection](ADVANCED_PROTECTION.md) | Detection, redaction and usage examples |
 | [Deployment](deployment.md) / [dashboard setup](DASHBOARD_SETUP.md) | Local installation and operation |
+| [Releasing](releasing.md) | Release steps, artifact verification and PyPI status |
 | [Roadmap](../ROADMAP.md) / [enterprise architecture](enterprise-architecture.md) | Implemented versus planned capabilities |
 | [Security limitations](security-limitations.md) / [performance](performance.md) | Explicit limits and reproducible measurements |
 | [Foundation report](IMPLEMENTATION_REPORT.md) | Historical implementation evidence, not a live CI status page |

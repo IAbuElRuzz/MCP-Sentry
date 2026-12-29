@@ -1,0 +1,4 @@
+# Release tooling only; the gateway has no runtime dependencies.
+build==1.6.1
+cyclonedx-bom==9.0.2
+twine==7.0.0
