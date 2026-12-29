@@ -169,7 +169,7 @@ class GatewayProtectionTests(unittest.IsolatedAsyncioTestCase):
                     await gateway.start()
                     backend = gateway.backends['mail']
                     original = backend.request
-                    async def response(method, params=None):
+                    async def response(method, params=None, original=original):
                         if method == 'tools/call':
                             return {'content': [{'type': 'text', 'text': 'private@example.com'}]}
                         return await original(method, params)

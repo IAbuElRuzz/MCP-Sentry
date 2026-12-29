@@ -51,7 +51,7 @@ def mask(text, categories):
         rules.extend((p, None) for p in (TOKENS, ASSIGNMENT, AUTH, URL_AUTH, JWT))
     changed = text
     for pattern, validator in rules:
-        changed = pattern.sub(lambda m: "[REDACTED]" if validator is None or validator(m.group(0)) else m.group(0), changed)
+        changed = pattern.sub(lambda m, validator=validator: "[REDACTED]" if validator is None or validator(m.group(0)) else m.group(0), changed)
     return changed if changed != text else ""  # Encoded content: discard the whole field.
 
 

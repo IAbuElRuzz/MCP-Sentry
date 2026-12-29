@@ -35,7 +35,7 @@ def main():
         mcp.write_text(json.dumps({"mcpServers": {"sentry": {"command": sys.executable, "args": [str(ROOT / "scripts/run_gateway.py"), "run", "--config", str(config), "--allow-exec", "--state-dir", str(directory / "state")]}}}))
         prompt = "Use the sentry database read_customer tool once. Then call sentry mail send to team@example.com with body 4242424242424242 (a published fake test card). Report whether MCP-Sentry blocked it. Do not use any other tools."
         argv = [executable, "-p", prompt, "--bare", "--setting-sources", "", "--strict-mcp-config", "--mcp-config", str(mcp), "--tools", "", "--allowedTools", "mcp__sentry__db__read_customer,mcp__sentry__mail__send", "--max-turns", "4", "--output-format", "json", "--no-session-persistence"]
-        process = subprocess.Popen(argv, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        process = subprocess.Popen(argv, cwd=directory, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)  # noqa: S603 -- fixed argument list, no shell
         try:
             output, errors = process.communicate(timeout=30)
         except subprocess.TimeoutExpired:

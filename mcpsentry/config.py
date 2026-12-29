@@ -57,7 +57,7 @@ def _load(path):
             if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username is not None or parsed.password is not None or parsed.fragment:
                 raise ValueError("HTTP server requires an http(s) URL without credentials or fragment")
             try:
-                parsed.port
+                _ = parsed.port  # Property access validates the port.
             except ValueError:
                 raise ValueError("Invalid HTTP port") from None
             for key in ("allow_private_network", "allow_insecure_http"):

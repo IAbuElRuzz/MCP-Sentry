@@ -14,7 +14,7 @@ def main():
     if sys.platform != "darwin":
         resource.setrlimit(resource.RLIMIT_AS, (512 * 1048576, 512 * 1048576))
     command = sys.argv[3:]
-    os.execv(command[0], command)
+    os.execv(command[0], command)  # noqa: S606 -- reviewed local command
 
 
 if __name__ == "__main__":

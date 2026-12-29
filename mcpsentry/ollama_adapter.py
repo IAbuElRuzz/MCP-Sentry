@@ -37,4 +37,4 @@ if __name__ == "__main__":
         main()
     except Exception:
         # Do not expose server responses, prompts, or model-generated errors.
-        raise SystemExit(3)
+        raise SystemExit(3) from None

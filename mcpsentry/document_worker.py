@@ -42,7 +42,7 @@ def office(raw):
             # byte-level entity check; typical OOXML parts are UTF-8.
             if b"\x00" in content:
                 raise ValueError("document_xml_encoding_unsupported")
-            root = ET.fromstring(content)
+            root = ET.fromstring(content)  # noqa: S314 -- DTDs and entities rejected above
             texts.append("".join(root.itertext()))  # Reassemble split Word/slide text runs.
             texts.extend(str(value) for node in root.iter() for value in node.attrib.values())
             if b"macroEnabled" in content or b"vbaProject" in content:
@@ -66,7 +66,7 @@ def pdf_pypdf(raw):
         if len(content) > LIMIT or b"\x00" in content or b"<!DOCTYPE" in content.upper() or b"<!ENTITY" in content.upper():
             complete = False
         else:
-            metadata = ET.fromstring(content)
+            metadata = ET.fromstring(content)  # noqa: S314 -- DTDs and entities rejected above
             texts.append("".join(metadata.itertext()))
             texts.extend(v for node in metadata.iter() for v in node.attrib.values())
     if reader.metadata:
@@ -106,7 +106,7 @@ def pdf_pdfminer(raw):
         if len(content) > LIMIT or b"\x00" in content or b"<!DOCTYPE" in content.upper() or b"<!ENTITY" in content.upper():
             complete = False
         else:
-            xml = ET.fromstring(content)
+            xml = ET.fromstring(content)  # noqa: S314 -- DTDs and entities rejected above
             texts.append("".join(xml.itertext()))
             texts.extend(v for node in xml.iter() for v in node.attrib.values())
     manager, count = PDFResourceManager(), 0

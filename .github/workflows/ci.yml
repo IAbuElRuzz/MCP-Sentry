@@ -1,5 +1,8 @@
 name: checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
 jobs:
@@ -9,8 +12,10 @@ jobs:
       matrix:
         python: ['3.11', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
@@ -22,8 +27,10 @@ jobs:
   optional-integrations:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: python -m pip install -e '.[documents,documents-pdfminer,interop]'
@@ -32,16 +39,33 @@ jobs:
       - run: python -m unittest discover -s tests -p test_optional_integrations.py -v
         env:
           MCP_SENTRY_RUN_DOCKER_TESTS: '1'
+  coverage:
+    # Separate from optional-integrations: tracing slows document workers past
+    # their enforced CPU limit, and those limits must stay as shipped.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r .github/requirements-ci.txt
+      - run: python -m coverage run -m unittest discover -s tests
+      - run: python -m coverage combine --quiet
+      - run: python -m coverage report --fail-under=75
   static-and-package:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install ruff build pip-audit
-      - run: ruff check --select E9,F63,F7,F82,F401 mcpsentry tests scripts
+      - run: python -m pip install -r .github/requirements-ci.txt
+      - run: ruff check mcpsentry tests scripts
       - run: python -m compileall -q mcpsentry tests scripts
       - run: python -m build
       - run: python -m pip install -e '.[documents,documents-pdfminer,interop]'

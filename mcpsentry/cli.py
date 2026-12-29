@@ -313,7 +313,7 @@ def main():
             daemon = False
             if docker:
                 try:
-                    daemon = subprocess.run([docker, "--context", "default", "version", "--format", "{{.Server.Version}}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3).returncode == 0
+                    daemon = subprocess.run([docker, "--context", "default", "version", "--format", "{{.Server.Version}}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=3).returncode == 0  # noqa: S603 -- fixed argument list, no shell
                 except (OSError, subprocess.TimeoutExpired):
                     pass
             pdf_backend = "pypdf" if importlib.util.find_spec("pypdf") else "pdfminer" if importlib.util.find_spec("pdfminer") else None

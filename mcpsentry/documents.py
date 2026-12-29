@@ -33,7 +33,7 @@ def extract(raw, document_kind):
     if len(raw) > LIMIT:
         return {"texts": [], "complete": False, "issue": "document_too_large"}
     try:
-        process = subprocess.Popen([sys.executable, "-I", str(Path(__file__).with_name("document_worker.py")), document_kind], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        process = subprocess.Popen([sys.executable, "-I", str(Path(__file__).with_name("document_worker.py")), document_kind], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)  # noqa: S603 -- fixed argument list, no shell
         deadline, first = time.monotonic() + 5, True
         try:
             while True:
@@ -43,16 +43,16 @@ def extract(raw, document_kind):
                 except subprocess.TimeoutExpired:
                     first = False
                     if time.monotonic() >= deadline:
-                        raise ValueError("document_timeout")
+                        raise ValueError("document_timeout") from None
                     if sys.platform == "darwin":
                         try:
-                            usage = subprocess.run(["ps", "-o", "rss=", "-p", str(process.pid)], capture_output=True, timeout=0.5)
+                            usage = subprocess.run(["/bin/ps", "-o", "rss=", "-p", str(process.pid)], capture_output=True, timeout=0.5)  # noqa: S603 -- fixed argument list, no shell
                         except (OSError, subprocess.TimeoutExpired) as exc:
                             raise WatchdogUnavailable from exc
                         if usage.returncode != 0 and process.poll() is None:
-                            raise WatchdogUnavailable
+                            raise WatchdogUnavailable from None
                         if usage.returncode == 0 and int(usage.stdout.strip() or b"0") > 384 * 1024:
-                            raise ValueError("document_memory_limit")
+                            raise ValueError("document_memory_limit") from None
         finally:
             if process.poll() is None:
                 process.kill()

@@ -3,7 +3,7 @@
 import json
 import sys
 
-FAKE_SECRET = "SENTRY_FAKE_SECRET_DEMO_12345678"
+FAKE_SECRET = "SENTRY_FAKE_SECRET_DEMO_12345678"  # noqa: S105 -- synthetic fixture
 CUSTOMER = "customer-private-reference-12345"
 
 

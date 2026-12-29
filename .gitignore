@@ -10,3 +10,7 @@ mcpsentry.json
 
 # Client setup backups may contain original credentials.
 *.mcpsentry-backup-*.json
+
+# Coverage data
+.coverage
+.coverage.*

@@ -31,7 +31,7 @@ def validate(config, base):
             raise ValueError("Sandbox mounts must be individual regular files; bake code directories into the image")
         if not target.startswith("/") or any(c in str(source) + target for c in (",", "\n", "\r", "\x00")) or ".." in Path(target).parts:
             raise ValueError("Invalid sandbox mount path")
-        if target in targets or any(target == p or target.startswith(p + "/") for p in ("/proc", "/sys", "/dev", "/run", "/tmp")):
+        if target in targets or any(target == p or target.startswith(p + "/") for p in ("/proc", "/sys", "/dev", "/run", "/tmp")):  # noqa: S108 -- reserved mount target, not a file
             raise ValueError("Sandbox mount target is reserved or duplicated")
         targets.add(target)
         mount["source"] = str(source)

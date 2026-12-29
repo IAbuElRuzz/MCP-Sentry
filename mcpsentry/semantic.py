@@ -51,7 +51,7 @@ def classify(texts, config):
         timeout = config.get("timeout_seconds", 5)
         launcher = [sys.executable, "-I", str(Path(__file__).with_name("limit_exec.py")), "8192", str(timeout), *config["command"]]
         with tempfile.TemporaryFile() as output:
-            process = subprocess.Popen(launcher, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL, start_new_session=True)
+            process = subprocess.Popen(launcher, stdin=subprocess.PIPE, stdout=output, stderr=subprocess.DEVNULL, start_new_session=True)  # noqa: S603 -- operator-configured command, no shell
             try:
                 process.communicate(input=json.dumps({"texts": texts, "allowed_categories": sorted(CATEGORIES)}).encode(), timeout=timeout)
             finally:
