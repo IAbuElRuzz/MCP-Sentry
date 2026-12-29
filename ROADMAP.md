@@ -38,7 +38,8 @@ Goal: anyone can install, evaluate and report issues safely, with honest expecta
 - ✅ Supported platforms: macOS and Linux, both tested in CI; Windows is refused with a clear message ([details](docs/deployment.md#supported-platforms)).
 - [ ] **Verified quickstart:** `pip install mcp-sentry` → `mcpsentry setup` → working Claude Desktop/Cursor session, checked on a clean macOS and Linux machine and recorded in [deployment](docs/deployment.md).
 - ✅ Private vulnerability reporting enabled on GitHub and documented in [SECURITY.md](SECURITY.md).
-- [ ] **Community health:** issue/PR templates, labelled good-first issues, code of conduct.
+- ✅ Issue and pull request templates, code of conduct.
+- [ ] **Community health:** labelled good-first issues.
 - ✅ Unused imports removed; CI now fails on new ones (Ruff F401).
 - [ ] **Release hygiene:** publish benchmark and detector-evaluation artifacts with each release.
 

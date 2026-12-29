@@ -1,0 +1,43 @@
+name: Bug report
+description: Something behaves differently from the documentation
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problem?** Use [private reporting](https://github.com/IAbuElRuzz/MCP-Sentry/security/advisories/new) instead.
+        Use synthetic data only. Do not paste credentials, customer data, tool responses, approval output or private configurations.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: A minimal policy and inert tool call. `python3 -m mcpsentry demo` is a useful starting point.
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: Reason codes
+      description: Fixed codes from `mcpsentry events`, for example `arguments_schema_invalid`. Leave out session identifiers.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `python3 -m mcpsentry doctor`, plus OS, Python version and MCP client.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: This report contains only synthetic data and no secrets.
+          required: true
+        - label: This is not a vulnerability.
+          required: true

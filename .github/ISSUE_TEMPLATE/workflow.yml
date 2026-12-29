@@ -1,0 +1,35 @@
+name: Blocked or unprotected workflow
+description: A legitimate workflow is blocked, or you need protection that is missing
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Real, sanitized workflows move items up the [roadmap](https://github.com/IAbuElRuzz/MCP-Sentry/blob/main/ROADMAP.md).
+        If sensitive data gets past a configured policy, use [private reporting](https://github.com/IAbuElRuzz/MCP-Sentry/security/advisories/new) instead.
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: The client, the kind of tools involved and the goal, with synthetic names and values.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What does MCP-Sentry do today?
+      description: Include reason codes if a call is blocked.
+    validations:
+      required: true
+  - type: textarea
+    id: safe
+    attributes:
+      label: What must still be blocked?
+      description: Which data or actions should never get through, even if this workflow is allowed?
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: This request contains only synthetic data and no secrets.
+          required: true
