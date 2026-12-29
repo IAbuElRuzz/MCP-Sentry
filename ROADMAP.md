@@ -48,7 +48,7 @@ Goal: anyone can install, evaluate and report issues safely, with honest expecta
 
 Goal: fewer legitimate workflows blocked purely because the gateway cannot inspect them.
 
-- [ ] **Output-schema enforcement:** validate `structuredContent` against a tool's `outputSchema` after response inspection, with the same fixed-code, fail-closed behavior as input validation.
+- ✅ Output-schema enforcement: `structuredContent` is validated against a tool's `outputSchema`, with the same fixed-code, fail-closed behavior as input validation ([details](docs/schema-validation.md#output-schemas)).
 - [ ] **Richer content blocks:** inspect text `resource` blocks and `resource_link` metadata with the existing scanner; explicit, audited policy for images and other uninspectable types instead of a blanket block.
 - [ ] **Cancellation and concurrency:** honor `notifications/cancelled`, keep `ping` responsive during slow tools, and process independent requests concurrently with per-backend ordering.
 - [ ] **Resources and prompts:** proxy `resources/list|read` and `prompts/list|get` through the same inspection and audit path, so clients cannot route around the gateway via those features.

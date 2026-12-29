@@ -13,7 +13,7 @@ from . import __version__
 from .sandbox import protect_state
 from .approvals import Approvals
 from .protections import inspect_catalog, inspect_response
-from .schema import validate as validate_schema
+from .schema import validate as validate_schema, validate_output
 
 
 class Gateway:
@@ -127,7 +127,7 @@ class Gateway:
             reason = "tool_changed" if p.get("block_tool_changes", True) and self.changed(tool["name"], tools) else "tool_poisoning" if p.get("block_poisoning", True) and poisoned(tool) else None
             private_metadata = inspect_catalog(tool['name'], tool, p)
             reason = reason or (private_metadata[0] if private_metadata else None)
-            reason = reason or validate_schema(tool['inputSchema'], definition_only=True)
+            reason = reason or validate_schema(tool['inputSchema'], definition_only=True) or validate_output(tool)
             if reason:
                 current.add((tool["name"], reason))
                 if (tool["name"], reason) not in self.open_listing_findings:
@@ -185,6 +185,11 @@ class Gateway:
             rewritten_schema_reason = validate_schema(tool['inputSchema'], args)
             if rewritten_schema_reason:
                 reasons.append(rewritten_schema_reason)
+        # Check before dispatch: a result that can never be validated would be
+        # withheld only after the tool had already taken effect.
+        output_reason = validate_output(tool)
+        if output_reason:
+            reasons.append(output_reason)
         from .security import matches
         if self.approvals is not None and matches(name, p.get("approvals", {}).get("tools", [])):
             reasons.append("operator_approval_required")
@@ -230,7 +235,12 @@ class Gateway:
             public = {k: result[k] for k in ("structuredContent", "isError") if k in result}
             public["content"] = [{"type": "text", "text": block["text"]} for block in result["content"]]
             self.guard.observe(name, public)
+            output_reason = validate_output(tool, public)
             public, response_reasons, response_redacted = inspect_response(name, public, p, self.mode == "enforce", audit_findings=self.audit.findings)
+            if response_redacted and not output_reason:
+                output_reason = validate_output(tool, public)
+            if output_reason:
+                response_reasons.append(output_reason)
             self.audit.findings(response_reasons)
             if response_reasons:
                 self.audit.record("response_finding", name, "block" if self.mode == "enforce" else "would_block", response_reasons[0])

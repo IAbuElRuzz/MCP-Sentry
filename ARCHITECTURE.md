@@ -88,4 +88,4 @@ One stdio session serializes client calls. Independent processes provide indepen
 
 Keep a modular monolith: the current tests and adapters already enforce the relevant boundary; replacing them would increase risk. Policy v1 adds metadata and explicit resource bindings without replacing existing JSON semantics. No client-supplied identity/team field grants authority. A future remote service requires authenticated transport, trusted identity derivation, tenant isolation, quotas, key management and durability design before reuse at scale.
 
-Tool input schema definitions and actual original/redacted arguments receive [bounded validation](docs/schema-validation.md). Unsupported schemas fail closed in enforce mode. This is an experimental subset, not general JSON Schema conformance; output schemas are not yet enforced.
+Tool input schema definitions and actual original/redacted arguments receive [bounded validation](docs/schema-validation.md). Structured results are checked against declared output schemas. Unsupported schemas fail closed in enforce mode. This is an experimental subset, not general JSON Schema conformance.
