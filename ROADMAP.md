@@ -33,15 +33,16 @@ Goal: anyone can install, evaluate and report issues safely, with honest expecta
 
 - ✅ Bounded tool-argument schema validation with post-redaction revalidation ([details](docs/schema-validation.md)).
 - ✅ Optional bounded catalog caching with `list_changed` invalidation and de-duplicated catalog alerts ([details](docs/policy-engine.md#catalog-refresh)).
-- [ ] **Release pipeline:** tagged releases to PyPI via trusted publishing, SBOM and build provenance attached to each release, changelog cut from *Unreleased*.
+- ✅ Release pipeline: version tags build, test and draft a GitHub release with SBOM, checksums and signed provenance ([details](docs/releasing.md)).
+- [ ] **PyPI publishing:** the job exists but is off. The name `mcp-sentry` belongs to an unrelated project, so a distribution name must be chosen first.
 - ✅ CI hardening: Ruff pyflakes, bugbear and bandit rules, subprocess-aware coverage with a 75% floor, CodeQL, Dependabot and SHA-pinned actions.
 - ✅ Supported platforms: macOS and Linux, both tested in CI; Windows is refused with a clear message ([details](docs/deployment.md#supported-platforms)).
-- [ ] **Verified quickstart:** `pip install mcp-sentry` → `mcpsentry setup` → working Claude Desktop/Cursor session, checked on a clean macOS and Linux machine and recorded in [deployment](docs/deployment.md).
+- [ ] **Verified quickstart:** `pip install <distribution name>` → `mcpsentry setup` → working Claude Desktop/Cursor session, checked on a clean macOS and Linux machine and recorded in [deployment](docs/deployment.md).
 - ✅ Private vulnerability reporting enabled on GitHub and documented in [SECURITY.md](SECURITY.md).
 - ✅ Issue and pull request templates, code of conduct.
 - [ ] **Community health:** labelled good-first issues.
 - ✅ Unused imports removed; CI now fails on new ones (Ruff F401).
-- [ ] **Release hygiene:** publish benchmark and detector-evaluation artifacts with each release.
+- ✅ Release hygiene: benchmark and detector-evaluation results attached to each release.
 
 ### v0.9 — Protocol coverage
 

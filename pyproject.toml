@@ -9,6 +9,21 @@ description = "An MCP security gateway with outbound sensitive-data inspection, 
 requires-python = ">=3.11"
 dependencies = []
 license = {text = "MIT"}
+readme = "README.md"
+keywords = ["mcp", "model-context-protocol", "security", "gateway", "dlp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Security",
+]
+
+[project.urls]
+Repository = "https://github.com/IAbuElRuzz/MCP-Sentry"
+Changelog = "https://github.com/IAbuElRuzz/MCP-Sentry/blob/main/CHANGELOG.md"
+Security = "https://github.com/IAbuElRuzz/MCP-Sentry/security/policy"
 
 [project.optional-dependencies]
 documents = ["pypdf>=5,<8"]
