@@ -32,7 +32,7 @@ class Reader:
         present = {row[1] for row in self.db.execute('PRAGMA table_info(events)')}
         columns = 'id,timestamp,session,event,tool,decision,reason,duration_ms'
         columns += ''.join(',' + name for name in EXTRA_COLUMNS if name in present)
-        events = [dict(r) for r in self.db.execute('SELECT ' + columns + ' FROM events WHERE ' + ' AND '.join(where) + ' ORDER BY id DESC LIMIT 200', params)]
+        events = [dict(r) for r in self.db.execute('SELECT ' + columns + ' FROM events WHERE ' + ' AND '.join(where) + ' ORDER BY id DESC LIMIT 200', params)]  # noqa: S608 -- constant fragments; values are bound
         return {'report': report, 'sessions': sessions, 'events': events, 'limit': 200, 'notice': 'Latest 200 matching metadata events. Totals cover the selected session across all decisions.'}
 
 

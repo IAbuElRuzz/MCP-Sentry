@@ -70,7 +70,7 @@ def destination_reasons(name, arguments, config):
                     url = urlsplit(item)
                     if url.scheme != 'https' or not url.hostname or url.username is not None or url.password is not None or url.fragment:
                         raise ValueError()
-                    url.port  # Validate port, including malformed values.
+                    _ = url.port  # Validate port, including malformed values.
                     domain = hostname(url.hostname)
                 elif rule['kind'] == 'email':
                     if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[^@]+", item):
@@ -78,7 +78,7 @@ def destination_reasons(name, arguments, config):
                     domain = hostname(item.rsplit('@', 1)[1])
                 else:
                     domain = hostname(item)
-                def listed(key):
+                def listed(key, domain=domain, rule=rule):
                     return any(domain == hostname(d) or rule.get('allow_subdomains', False) and domain.endswith('.' + hostname(d)) for d in rule.get(key, []))
                 internal, external = listed('internal_domains'), listed('external_domains')
                 known = internal or external

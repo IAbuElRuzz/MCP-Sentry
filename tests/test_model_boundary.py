@@ -64,7 +64,7 @@ class GatewayModelBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     {'content': [{'type': 'text', 'text': 'Safe summary', '_meta': {'private': 'private@example.com'}}], '_meta': {'private': 'private@example.com'}},
                 ]
                 for sample in samples:
-                    async def response(method, params=None):
+                    async def response(method, params=None, sample=sample):
                         return copy.deepcopy(sample) if method == 'tools/call' else await request(method, params)
                     backend.request = response
                     result = await gateway.call({'name': 'db__read_customer'})

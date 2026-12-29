@@ -34,7 +34,7 @@ Goal: anyone can install, evaluate and report issues safely, with honest expecta
 - ✅ Bounded tool-argument schema validation with post-redaction revalidation ([details](docs/schema-validation.md)).
 - ✅ Optional bounded catalog caching with `list_changed` invalidation and de-duplicated catalog alerts ([details](docs/policy-engine.md#catalog-refresh)).
 - [ ] **Release pipeline:** tagged releases to PyPI via trusted publishing, SBOM and build provenance attached to each release, changelog cut from *Unreleased*.
-- [ ] **CI hardening:** broaden Ruff further (full pyflakes, bugbear, bandit rules), add a coverage report with a floor, CodeQL, Dependabot and pinned action SHAs.
+- ✅ CI hardening: Ruff pyflakes, bugbear and bandit rules, subprocess-aware coverage with a 75% floor, CodeQL, Dependabot and SHA-pinned actions.
 - [ ] **Supported platforms statement:** the runtime currently relies on POSIX facilities (`fcntl`, process groups, `/dev/fd`). Either add a Windows path with a CI job or document macOS/Linux as the supported set and make setup refuse Windows clearly.
 - [ ] **Verified quickstart:** `pip install mcp-sentry` → `mcpsentry setup` → working Claude Desktop/Cursor session, checked on a clean macOS and Linux machine and recorded in [deployment](docs/deployment.md).
 - ✅ Private vulnerability reporting enabled on GitHub and documented in [SECURITY.md](SECURITY.md).

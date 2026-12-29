@@ -110,7 +110,7 @@ def equal(a, b, budget, depth=0):
         )
     if isinstance(a, list):
         return len(a) == len(b) and all(
-            equal(x, y, budget, depth + 1) for x, y in zip(a, b)
+            equal(x, y, budget, depth + 1) for x, y in zip(a, b, strict=True)
         )
     if isinstance(a, str):
         budget.tick(depth, len(a) + len(b))

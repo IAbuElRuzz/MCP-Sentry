@@ -288,7 +288,7 @@ class Audit:
         return [
             dict(row)
             for row in self.db.execute(
-                "SELECT id,timestamp,session,event,tool,decision,reason,duration_ms,"
+                "SELECT id,timestamp,session,event,tool,decision,reason,duration_ms,"  # noqa: S608 -- constant fragments; values are bound
                 + ",".join(EXTRA_COLUMNS)
                 + " FROM events WHERE "
                 + " AND ".join(where)
@@ -323,13 +323,13 @@ class Audit:
         try:
             totals = dict(
                 self.db.execute(
-                    "SELECT " + aggregate + " FROM events" + where, params
+                    "SELECT " + aggregate + " FROM events" + where, params  # noqa: S608 -- constant fragments; values are bound
                 ).fetchone()
             )
             tools = [
                 dict(row)
                 for row in self.db.execute(
-                    "SELECT tool,"
+                    "SELECT tool,"  # noqa: S608 -- constant fragments; values are bound
                     + aggregate
                     + " FROM events"
                     + where
@@ -341,7 +341,7 @@ class Audit:
             reasons = [
                 dict(row)
                 for row in self.db.execute(
-                    "SELECT reason, COUNT(*) AS count FROM events"
+                    "SELECT reason, COUNT(*) AS count FROM events"  # noqa: S608 -- constant fragments; values are bound
                     + where
                     + (" AND" if where else " WHERE")
                     + " (decision IN ('block','would_block','alert') OR event = 'call_failed') GROUP BY reason ORDER BY count DESC,reason LIMIT 100",
