@@ -2,6 +2,7 @@
 
 ## Unreleased — Community security foundation
 
+- **Behavior change:** output schemas are now enforced. Results whose `structuredContent` is missing or does not match the declared `outputSchema` are withheld. Tools whose output schema uses unsupported keywords, including local `$ref`/`$defs`, are hidden and blocked before dispatch in enforce mode, as input schemas already were. Tools without an output schema are unaffected.
 - Added a tag-driven release workflow that checks versions and changelog, tests the built wheel, and drafts a GitHub release with SBOM, checksums, evaluation results and signed provenance. PyPI publishing is off until a distribution name is chosen; `mcp-sentry` on PyPI is an unrelated project.
 - Added issue forms, a pull request template and a code of conduct. Blank public issues are disabled so vulnerability reports go to private reporting.
 - Documented macOS and Linux as the supported platforms. The CLI and setup now refuse Windows with a fixed message before reading configuration or creating state; previously they failed later with a generic error. macOS runs in CI.

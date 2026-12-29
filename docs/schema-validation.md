@@ -28,7 +28,7 @@ Unsupported features include `$ref`/`$defs`/`definitions`, `$id`, custom vocabul
 
 Limits per evaluation: 50,000 budgeted traversal/comparison steps, depth 32, and 1 MiB of charged string/key characters including repeated equality comparisons. The existing transport byte limits also apply. Combinatorial schemas and quadratic uniqueness/enum work exhaust the budget and fail closed. No payload/schema cache is introduced. These are deterministic work bounds, not a hard wall-clock or memory-isolation sandbox.
 
-Monitor mode retains its documented weaker behavior: it exposes/forwards violations and records `would_block` calls. Use enforce mode for a security boundary. Existing catalog fingerprint and catalog DLP checks still apply; a structurally valid schema does not attest server behavior or authorize a tool. Output-schema validation remains planned. Response DLP continues independently, including nested `structuredContent`.
+Monitor mode retains its documented weaker behavior: it exposes/forwards violations and records `would_block` calls. Use enforce mode for a security boundary. Existing catalog fingerprint and catalog DLP checks still apply; a structurally valid schema does not attest server behavior or authorize a tool. Response DLP continues independently, including nested `structuredContent`.
 
 ```mermaid
 flowchart TD
@@ -42,11 +42,32 @@ flowchart TD
     A --> T[Dispatch only if all checks pass]
 ```
 
+## Output schemas
+
+A tool that declares `outputSchema` is held to it, using the same keyword subset, limits and fail-closed rules.
+
+| Situation in enforce mode | Result |
+| --- | --- |
+| Output schema malformed or using unsupported keywords | Tool hidden; direct calls blocked **before dispatch**, so no side effect happens for a result that could never be checked |
+| `structuredContent` missing or not matching | Whole response withheld with `output_schema_mismatch` |
+| Tool error (`isError: true`) without `structuredContent` | Passed on after normal response inspection |
+| Tool error with `structuredContent` | Must match the schema |
+| No `outputSchema` declared | Not checked |
+
+Response DLP and redaction still run, and their findings are reported first. A redacted result is checked again; if redaction breaks the schema, the response is withheld. Choose redaction paths whose schema accepts `[REDACTED]` or an empty string. Text blocks are not compared with the structured value, so a server can send text that disagrees with it.
+
+Withholding a mismatched response does **not** undo the tool call. Codes are `output_schema_invalid`, `output_schema_unsupported`, `output_schema_inspection_limit`, `output_schema_inspection_failed` and `output_schema_mismatch`. As with input schemas, none can be approved around, and monitor mode records `would_block` and forwards.
+
+**Compatibility:** some server frameworks generate output schemas with `$defs`/`$ref` for nested types. Those tools become unavailable in enforce mode until local references are supported; see the [roadmap](../ROADMAP.md).
+
 ## Verification
+
+`tests/test_output_schema.py` covers matching, mismatched and missing results, tool errors, unusable definitions, DLP precedence, redaction, monitor mode and payload-free failures.
+
 
 `tests/test_schema.py` covers nested object/array constraints, JSON equality, numeric/boolean distinctions, required fields, additional properties, combinators, invalid schemas, unsupported constraints in unvisited branches, resource bounds, seeded numeric cases and fail-closed evaluator exceptions. Gateway tests verify no invalid dispatch, benign compatibility, hidden unsupported tools, redaction revalidation, privacy-safe auditing and monitor behavior.
 
-An optional reference comparison checks 330 schema/value pairs (15 schemas × 22 values) against `jsonschema.Draft202012Validator` supplied by the existing interop extra. It adds no core runtime dependency. This is subset regression evidence, not the complete official JSON Schema conformance suite. General reference resolution, output-schema enforcement and broader protocol/client compatibility remain follow-up work.
+An optional reference comparison checks 330 schema/value pairs (15 schemas × 22 values) against `jsonschema.Draft202012Validator` supplied by the existing interop extra. It adds no core runtime dependency. This is subset regression evidence, not the complete official JSON Schema conformance suite. General reference resolution and broader protocol/client compatibility remain follow-up work.
 
 Reproduce:
 

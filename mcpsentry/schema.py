@@ -308,3 +308,32 @@ def validate(schema, arguments=None, *, definition_only=False):
         return exc.code
     except Exception:
         return "schema_inspection_failed"
+
+
+OUTPUT_CODES = {
+    "schema_invalid": "output_schema_invalid",
+    "schema_unsupported": "output_schema_unsupported",
+    "schema_inspection_limit": "output_schema_inspection_limit",
+    "schema_inspection_failed": "output_schema_inspection_failed",
+    "arguments_schema_invalid": "output_schema_mismatch",
+}
+
+
+def validate_output(tool, result=None):
+    """Check a tool's output schema, and a result against it when one is given.
+
+    Tools without an output schema are not checked. A tool error may omit
+    structured content; any structured content that is present must conform.
+    """
+    if "outputSchema" not in tool:
+        return None
+    if result is not None and "structuredContent" not in result:
+        if result.get("isError"):
+            return None
+        return "output_schema_mismatch"
+    code = validate(
+        tool["outputSchema"],
+        None if result is None else result["structuredContent"],
+        definition_only=result is None,
+    )
+    return OUTPUT_CODES[code] if code else None
