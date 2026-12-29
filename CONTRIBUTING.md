@@ -1,5 +1,7 @@
 # Contributing
 
+Participation is covered by the [code of conduct](CODE_OF_CONDUCT.md). Unchecked [roadmap](ROADMAP.md) items are open to contributors; comment on or open an issue first for anything that changes a security boundary.
+
 Keep the MIT license and Community Edition independently usable. Read [architecture](ARCHITECTURE.md), [security policy](SECURITY.md) and [threat model](THREAT_MODEL.md) before changing interception, approvals or audit behavior.
 
 Use Python 3.11+ and synthetic fixtures only. Never commit real credentials/customer data, captured prompts, local state, setup backups or promotional drafts. Inspect `git diff` before sharing changes. Preserve existing protocol tests and explicitly document changes to security defaults.

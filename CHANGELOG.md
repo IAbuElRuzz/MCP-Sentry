@@ -2,6 +2,7 @@
 
 ## Unreleased — Community security foundation
 
+- Added issue forms, a pull request template and a code of conduct. Blank public issues are disabled so vulnerability reports go to private reporting.
 - Documented macOS and Linux as the supported platforms. The CLI and setup now refuse Windows with a fixed message before reading configuration or creating state; previously they failed later with a generic error. macOS runs in CI.
 - CI now enforces Ruff pyflakes, bugbear and bandit rules and a 75% branch-coverage floor including subprocesses, runs CodeQL, and pins actions to commit SHAs updated by Dependabot. The macOS document memory watchdog calls `/bin/ps` by absolute path instead of searching `PATH`.
 - Documented private vulnerability reporting in SECURITY.md, restructured ROADMAP.md into versioned public milestones, removed unused imports and added Ruff F401 to CI.
