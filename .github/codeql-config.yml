@@ -1,0 +1,5 @@
+name: mcpsentry
+# The demo upstream server deliberately returns a labelled fake secret so the
+# gateway can be shown blocking it. It contains no real data and no gateway code.
+paths-ignore:
+  - mcpsentry/demo_server.py
